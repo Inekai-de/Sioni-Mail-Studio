@@ -1,0 +1,7 @@
+.event-presets {margin:0 0 10px; min-width:0}
+.event-presets summary {font-size:13px;cursor:pointer;width:fit-content}
+.event-presets .toolrow {margin:8px 0;gap:6px;flex-wrap:wrap}
+.event-presets .toolrow > :is(input,select) {flex:1 1 152px;min-width:0;max-width:100%}
+.event-presets .dialog-detail {display:block;overflow-wrap:anywhere}
+.reminder-row .reminder-at {min-width:0;max-width:100%;width:auto;flex:0 1 205px}
+.reminder-row .reminder-at[hidden] {display:none}

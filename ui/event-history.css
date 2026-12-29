@@ -1,0 +1,8 @@
+.event-history{display:grid;min-width:0;gap:8px;overflow-wrap:anywhere}
+.event-history .toolrow{flex-wrap:wrap}
+.event-history .history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 12px;width:100%;height:auto;max-width:100%;padding:7px 8px;text-align:start;white-space:normal;line-height:1.35}
+.event-history .history-row strong{min-width:0}
+.event-history .history-row small{grid-column:1/-1;color:var(--muted)}
+.event-history .history-date{font-variant-numeric:tabular-nums}
+.event-history .history-description{white-space:pre-wrap}
+.event-history .history-discard{margin-inline-start:auto}

@@ -1,0 +1,18 @@
+.writing-review,.writing-completion,.recipient-guidance{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 12px;color:var(--text);background:var(--bg);border-bottom:1px solid var(--line);font-size:13px}
+.writing-review .writing-note{display:grid;gap:2px;flex:1 1 11em;overflow-wrap:anywhere;min-width:0}
+.writing-note span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writing-completion{position:fixed;z-index:12;pointer-events:none;max-width:min(90vw,34em);border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 12px #0002;flex-wrap:nowrap}
+.writing-completion span{overflow-wrap:anywhere;white-space:pre-wrap;max-height:7em;overflow:hidden}
+.writing-completion kbd{font:inherit;border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+.recipient-guidance{font-size:12px;padding:2px 0;border:none}
+.recipient-guidance[hidden]{display:none}
+.recipient-guidance button{white-space:normal;overflow-wrap:anywhere;text-align:start;padding:4px 8px;min-height:24px}
+
+@media screen {
+  .guide-word-strip:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;flex:1 1 100%;min-width:0}
+  .guide-word-strip .guide-sample{font-size:clamp(17px,1.25em,24px);line-height:1.55;min-width:0;max-width:90%;overflow:hidden;white-space:nowrap;user-select:none;unicode-bidi:isolate}
+  .guide-word-strip .guide-sample span:nth-child(odd){color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+  .reading-aids label{flex-wrap:wrap;min-width:0}
+  .reading-aids .guide-words{max-width:100%}
+}
+@media print{.guide-word-strip{display:none!important}}

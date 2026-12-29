@@ -1,0 +1,187 @@
+.account-envelope{display:inline-flex;align-items:center;justify-content:center;margin-inline-end:5px;vertical-align:-2px;flex:none}
+.account-envelope .ico{width:14px;height:14px;stroke-width:2.1}
+.account-fold>.account-envelope{margin:0}.account-fold .default-sender-mark{width:14px;height:14px;margin-inline-start:2px;flex:none}
+.mailrow .row-mailbox .account-envelope .ico{width:12px;height:12px}
+#compose-mail-color{display:inline-flex;align-items:center}#compose-mail-color[hidden]{display:none}
+.compose-meta .compose-sender-field{display:flex;align-items:center;min-width:0;flex:1}.compose-sender-field select{min-width:0;flex:1}
+.color-editor,.activity-list,.history-panel{display:grid;gap:12px}.color-preview{padding:12px;border:1px solid var(--line);border-radius:5px}
+.color-options,.activity-actions,.history-heading{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.color-options button{border:1px solid var(--line)}.color-options button[aria-pressed=true]{border-color:var(--blue);background:var(--active)}
+.move-favorites{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin:2px 0 12px}
+.move-favorites[hidden],.toolbar .reader-restore[hidden]{display:none}
+.move-favorites-label{flex-basis:100%;font-size:.9em;color:var(--muted);margin-bottom:2px}
+.move-favorites button{min-width:0;max-width:100%;min-height:27px;padding:3px 8px;border:1px solid var(--line)}
+.move-favorites .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.move-favorites .ico{color:var(--accent-ink);flex-shrink:0}
+.color-swatch{width:12px;height:12px;border:1px solid var(--muted);border-radius:3px}
+.custom-color,.history-filter{display:flex;align-items:center;gap:10px}.custom-color input{width:42px;padding:2px}
+#toast:has(.filing-undo){pointer-events:auto;display:flex;gap:12px;align-items:center}#toast[hidden]{display:none}
+.filing-undo,.history-heading button{color:var(--accent-ink,#8dc7ff)}
+.activity-account{padding:12px 14px;border:1px solid var(--line);border-radius:5px}.activity-account h3{margin:0 0 7px;font-size:1rem;overflow-wrap:anywhere}
+.activity-line{display:grid;grid-template-columns:95px minmax(0,1fr);gap:5px 10px;align-items:start;padding:6px 0}
+.activity-line+.activity-line{border-top:1px solid var(--line)}.activity-line>span{color:var(--muted);overflow-wrap:anywhere}
+.activity-line .activity-held{color:var(--warning-ink, #e9bd68)}.activity-actions,.activity-line progress{grid-column:2}.activity-line progress{width:100%;height:5px}
+.activity-actions button[hidden],.activity-line progress[hidden]{display:none}
+.search-chips{grid-area:filters;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 12px 6px clamp(12px,8vw,160px);background:var(--deep);border-bottom:1px solid var(--line)}
+.search-chips[hidden]{display:none}.search-chip{max-width:min(410px,88vw);min-width:0;height:25px;gap:6px;padding:2px 8px;background:var(--panel);border:1px solid var(--line);border-radius:5px}
+.search-chip .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.search-chip .ico{width:12px;height:12px;flex:none}
+.contact-history{flex:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}.history-heading{justify-content:space-between}
+.history-heading h3{font-size:1rem;margin:0}.history-preview,.history-list{display:grid;min-width:0}
+.history-row{width:100%;text-align:left;justify-content:flex-start;gap:7px;min-width:0}.history-row>.txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-unread>.txt{font-weight:650}.history-row .ico{color:var(--muted);flex:none}.history-date{margin-left:auto;color:var(--muted);white-space:nowrap}.history-attachment{display:inline-flex}
+.history-panel .history-filter input{width:auto}.history-panel>button{justify-self:start}.history-panel>button[hidden]{display:none}
+@media(max-width:760px){.search-chips{padding-left:10px}.activity-line{grid-template-columns:80px minmax(0,1fr)}}
+@media(max-height:620px){.contact-history .history-preview{display:none}}
+
+#s-dates[hidden]{display:none}
+.compact-from{display:none}
+@container mail-list (min-width:440px) and (max-width:659px){
+ .mail-columns,.mailrow{display:grid;grid-template-columns:28px minmax(95px,.7fr) minmax(120px,1fr) 61px;column-gap:7px;padding-inline:7px}
+ .mail-columns{position:sticky;top:0;z-index:1;align-items:center;min-height:27px;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}
+ .mail-columns .sort-col{display:none}.mail-columns .col-from,.mail-columns .col-subject{display:flex;grid-row:1}
+ .col-from{grid-column:2}.col-subject{grid-column:3 / -1}
+ .mailrow .sender{grid-area:1 / 2 / 3 / 3}.mailrow .subject{grid-area:1 / 3 / 2 / -1}
+ .mailrow .snippet{grid-area:2 / 3 / 3 / -1}.mailrow .row-star{grid-area:3 / 1}.mailrow time{grid-area:3 / 2}
+ .mailrow .mail-clip{grid-area:3 / 3;justify-content:start}.mailrow .mail-size{grid-area:3 / 4}
+}
+@container mail-list (max-width:439px){.compact-from{display:inline;font-size:.85em;font-weight:400;color:var(--muted);margin-inline-end:3px}}
+.status .status-paused,.status .status-paused .ico{color:var(--warning-ink, #e9bd68)}
+
+/* Keep a status line for reminders or queued mail, even with previews switched off. */
+@container mail-list (min-width:660px) {
+  .mailrow.preview-off {min-height:35px;padding-block:3px;row-gap:0}
+}
+@container mail-list (min-width:440px) and (max-width:659px) {
+  .mailrow.preview-off {padding-block:4px;row-gap:0}
+  .mailrow.preview-off .subject {grid-row:1 / 3}
+}
+@container mail-list (max-width:439px) {
+  .mailrow.preview-off :is(time,.mail-size,.mail-clip,.row-star) {grid-row:3}
+  .mailrow.preview-off {padding-block:5px}
+}
+@container mail-list (max-width:282px) {
+  .mailrow.preview-off .mail-clip {grid-area:3 / 3}
+  .mailrow.preview-off time {grid-column:2;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* Named tracks keep the header, message rows and sender avatar on the same dividers. */
+.mc-cell { position:relative; min-width:0; grid-row:1; display:flex; align-items:stretch; }
+.mail-columns .mc-cell .sort-col { display:flex; width:100%; min-width:0; padding-inline:3px; touch-action:pan-y; cursor:grab; user-select:none; }
+.mc-cell .sort-col .txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.mc-cell .mc-grip { position:absolute; inset-block:0; inset-inline-end:-5px; width:10px; z-index:1; cursor:col-resize; touch-action:none; }
+.mc-grip::after { content:""; position:absolute; inset-inline-start:50%; inset-block:23%; border-inline-start:1px solid var(--muted); opacity:.35; }
+.mc-grip:hover::after,.mc-resizing .mc-grip:hover::after { border-color:var(--focus-ring,var(--blue)); border-inline-start-width:2px; opacity:1; }
+.mail-columns.mc-resizing,.mail-columns.mc-resizing * { cursor:col-resize; }
+.mail-columns.mc-moving,.mail-columns.mc-moving * { cursor:grabbing; }
+.mc-source .sort-col { opacity:.58; }
+.mc-before::before,.mc-after::before { content:""; position:absolute; inset-block:0; width:3px; z-index:2; background:var(--focus-ring,var(--blue)); pointer-events:none; }
+.mc-before::before { inset-inline-start:-3px; } .mc-after::before { inset-inline-end:-4px; }
+@container mail-list (min-width:440px) {
+  .mc-cell[data-column=from] { grid-column:mc-from / span 2; }
+  .mc-cell[data-column=subject] { grid-column:mc-subject; }
+  .mailrow .avatar,.mailrow .row-check { grid-column:mc-from; }
+  .mailrow .sender { grid-column:mc-sender; }
+  .mailrow .subject,.mailrow .snippet { grid-column:mc-subject; }
+}
+@container mail-list (min-width:440px) and (max-width:659px) {
+  .mail-columns { --mc-mode:compact; }
+  .mailrow,.mail-columns { grid-template-columns:var(--mc-compact); }
+  .mc-cell:not([data-column=from]):not([data-column=subject]),.mc-last-compact .mc-grip { display:none; }
+  .mc-cell[data-column=subject],.mailrow .subject,.mailrow .snippet { grid-column:mc-subject / span 2; }
+  .mailrow .row-star { grid-column:mc-from; }
+  .mailrow time { grid-column:mc-sender; }
+  .mailrow .mail-clip,.mailrow.preview-off .mail-clip { grid-column:mc-subject; }
+  .mailrow .mail-size { grid-column:mc-extra; }
+}
+@container mail-list (min-width:660px) {
+  .mail-columns { --mc-mode:table; }
+  .mailrow,.mail-columns { grid-template-columns:var(--mc-table); }
+  .mc-cell[data-column=star],.mailrow .row-star { grid-column:mc-star; }
+  .mc-cell[data-column=attachment],.mailrow .mail-clip { grid-column:mc-attachment; }
+  .mc-cell[data-column=category],.mailrow .row-category { grid-column:mc-category; }
+  .mc-cell[data-column=date],.mailrow time { grid-column:mc-date; }
+  .mc-cell[data-column=size],.mailrow .mail-size { grid-column:mc-size; }
+  .mailrow time,.mailrow .mail-size { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+}
+@container mail-list (min-width:660px) and (max-width:989px) {
+  .mc-cell[data-column=category],.mc-last-table .mc-grip { display:none; }
+}
+@container mail-list (min-width:990px) {
+  .mail-columns { --mc-mode:wide; }
+  .mailrow,.mail-columns { grid-template-columns:var(--mc-wide); }
+  .mc-last-wide .mc-grip { display:none; }
+}
+
+/* My Day uses the theme's sidebar surface and one quiet accent per appointment. */
+.day .day-summary { padding:0 0 12px; }
+.day-summary h2 { font-size:17px; font-weight:650; line-height:1.3; margin:0 0 4px; color:var(--text); }
+.day-summary time,.day .day-empty { font-size:12px; line-height:1.45; color:var(--muted); }
+.day .day-section { min-width:0; padding:12px 0; border-block-start:1px solid var(--line); }
+.day .day-section h3 { display:flex; align-items:center; gap:7px; margin:0 0 8px; color:var(--text); font-size:13px; font-weight:650; line-height:1.4; }
+.day-section h3>.ico { flex:none; width:15px; height:15px; color:var(--muted); }
+.day .day-empty { margin:4px 0; }
+.day-agenda { display:grid; gap:6px; }
+.day .day-event { position:relative; display:grid; gap:3px; width:100%; min-width:0; justify-content:stretch; align-content:start; padding:5px 5px 5px 10px; margin:0; color:var(--text); border-radius:3px; }
+.day-event::before { content:""; position:absolute; inset-block:5px; inset-inline-start:0; width:2px; border-radius:2px; background:var(--day-event-accent,var(--focus-ring,var(--blue))); }
+.day-event-time { display:flex; align-items:center; flex-wrap:wrap; gap:5px; color:var(--muted); font-size:11px; line-height:1.4; font-variant-numeric:tabular-nums; }
+.day-event-time .event-priority { margin:0; }
+.day .day-event-title { line-height:1.4; font-size:13px; font-weight:600; overflow-wrap:anywhere; text-align:start; }
+.day .day-task,.day .due-mail { width:100%; justify-content:flex-start; align-items:baseline; gap:7px; padding:4px 2px; margin:0; color:var(--text); text-align:start; }
+.day .day-task .ico,.day .due-mail>.ico { width:14px; height:14px; flex:none; align-self:start; margin-top:2px; }
+.day .day-task .ico { color:var(--muted); }
+.day .day-task .txt,.day .due-mail .txt { min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.day .day-add { margin-top:5px; padding:3px 2px; gap:6px; text-align:start; }
+.day .day-add .ico { width:14px; height:14px; }
+.day :is(.day-event,.day-task,.due-mail,.day-add):focus-visible { outline:2px solid var(--focus-ring,var(--blue)); outline-offset:1px; }
+
+.search-chips .search-end{margin-inline-start:auto;flex:none;color:var(--text);font-weight:600}
+
+/* Named list views. Original tracks are unchanged until the user chooses columns. */
+.v139-cell{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:center;grid-row:1/-1}
+.v139-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:7px 14px;align-items:end}
+.v139-grid .check,.v139-folders .check{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.v139-grid .field,.v139-grid select{min-width:0;width:100%;margin:0}
+.v139-folders{max-height:46vh;overflow:auto}
+.v139-folders label{padding:5px}
+@container mail-list (min-width:990px){
+ .mail-columns .v139-cell,.mailrow .v139-cell{display:block}
+ .v139-recipient{grid-column:mc-recipient}
+ .v139-account{grid-column:mc-account}
+ .v139-folder{grid-column:mc-folder}
+ .v139-priority{grid-column:mc-priority}
+ .v139-follow{grid-column:mc-follow}
+}
+.omit139-star :is([data-column=star],.row-star),
+.omit139-attachment :is([data-column=attachment],.mail-clip),
+.omit139-category :is([data-column=category],.row-category,.mail-category),
+.omit139-date :is([data-column=date],.mailrow time),
+.omit139-size :is([data-column=size],.mail-size){display:none!important}
+.period-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge139{white-space:nowrap;margin-inline-start:auto;flex-shrink:0;font-variant-numeric:tabular-nums}
+.condition139{margin-block:8px}
+.condition139 input:not([type=checkbox]){width:100%;min-width:0}
+@container mail-list (min-width:990px){
+ .v139-received{grid-column:mc-received}
+ .v139-sent{grid-column:mc-sent}
+ .v139-files{grid-column:mc-files}
+ .v139-answer{grid-column:mc-answer}
+ .v139-read{grid-column:mc-read}
+ .v139-reminder{grid-column:mc-reminder}
+}
+.badge14{display:inline-block;max-width:8em;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;vertical-align:middle;border-left:4px solid;padding-inline:4px}
+.chain14{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) repeat(3,28px);gap:4px;align-items:center;margin-block:8px}
+.chain14 [draggable]{cursor:grab}
+.chain14 :is(select,input,textarea,.field),.tree14 input{width:100%;min-width:0}
+.chain14 button{padding-inline:3px}
+.tree14{border:1px solid var(--border,#80808055);padding:6px;min-width:0;margin-block:6px}
+.tree14 .v139-grid{margin-bottom:8px}
+.thread14{padding:4px;max-height:45vh;overflow:auto;background:var(--surface);color:var(--surface-ink)}
+.thread14 button{width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.rows:has(.spacer14){overflow-anchor:none}
+.mail-period[hidden]{display:none!important}
+.parent14{width:100%;font-weight:600}
+@media(max-width:650px){.chain14{grid-template-columns:22px minmax(0,1fr) repeat(3,30px)}.chain14>div{grid-row:2;grid-column:2/-1}}
+@container mail-list (min-width:990px){
+ .rows.dense14 .mail-columns,.rows.dense14 .mailrow{column-gap:4px}
+ .rows.dense14 .mc-cell,.rows.dense14 .sort-col{min-width:0;overflow:hidden}
+}

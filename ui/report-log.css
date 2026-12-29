@@ -1,0 +1,8 @@
+.report-section { margin: 10px 0; }
+.report-section > summary { cursor:pointer; padding: 5px 0; font-weight:600; }
+.report-section .field, .report-record { overflow-wrap:anywhere; }
+.report-section .field { margin-top: 8px; }
+.report-record { display:grid; gap:3px; padding:8px 0; border-top:1px solid var(--line); }
+.phishing-report #report-comment { box-sizing:border-box; width:100%; min-height:4em; resize:vertical; }
+.phishing-report .report-repeat:not([hidden]) { align-items:flex-start; margin:9px 0; font-weight:600; }
+.phishing-report .report-repeat[hidden] { display:none; }

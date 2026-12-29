@@ -1,0 +1,6 @@
+.compose-meta .recipient-row.recipient-delivery {grid-template-columns:72px minmax(0,1fr) auto}
+#c-delivery-tips {white-space:nowrap}
+.delivery-tips {overflow-wrap:anywhere;line-height:1.45}
+.delivery-tips strong {display:block;margin-top:.7em}
+.delivery-tips p {margin:.45em 0}
+@media (max-width:620px){#c-delivery-tips .txt {display:none}}

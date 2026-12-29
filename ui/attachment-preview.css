@@ -1,0 +1,25 @@
+.reader-attachment { display:inline-flex; align-items:center; min-width:0; max-width:100%; gap:1px; }
+.reader-attachment .attachment-name { min-width:0; }
+.reader-attachment .attachment-name .txt, .entry .attachment-file-name .txt { overflow:hidden; text-overflow:ellipsis; }
+.reader-attachment .icon { flex:none; }
+.entry .attachment-file-name { max-width:100%; height:auto; min-height:0; margin:0; padding:0; font:inherit; font-weight:650; white-space:nowrap; color:var(--text); background:transparent; border:0; text-align:left; }
+.entry .attachment-file-name:hover { color:var(--accent,#78b8ff); text-decoration:underline; }
+.file-preview { width:min(1000px,94vw); max-height:92dvh; overflow:hidden; }
+.file-preview[open] { display:flex; flex-direction:column; }
+.file-preview-head, .file-preview-footer, .file-preview-tools { display:flex; align-items:center; gap:8px; flex:none; padding:9px 16px; }
+.file-preview-head { justify-content:space-between; border-bottom:1px solid var(--line); }
+.file-preview-name { display:grid; gap:2px; min-width:0; }
+.file-preview-name h2 { font-size:17px; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.file-preview-name small, .file-preview-status { color:var(--muted); }
+.file-preview-tools { padding-block:5px; border-bottom:1px solid var(--line); font-size:12px; }
+.file-preview-tools[hidden] { display:none; }
+.file-preview-tools select { width:auto; margin-inline-start:auto; min-width:95px; }
+.file-preview-tools .preview-page-number { width:64px; height:30px; text-align:center; }
+.file-preview-stage { height:min(62dvh,700px); min-height:0; min-width:0; overflow:auto; padding:12px; background:var(--bg,#121923); overscroll-behavior:contain; }
+.preview-picture, .preview-sheet { display:block; max-width:none; height:auto; margin-inline:auto; }
+.preview-sheet { background:#fff; box-shadow:0 2px 9px #0005; }
+.preview-text { margin:0; padding:6px; font:14px/1.55 Consolas,monospace; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
+.file-preview-footer { border-top:1px solid var(--line); justify-content:space-between; }
+.file-preview-status { font-size:12px; }
+.preview-note { margin:2rem auto; max-width:38em; text-align:center; color:var(--muted); }
+.file-preview .preview-password { width:min(320px,95%); margin:2rem auto; display:grid; gap:12px; }

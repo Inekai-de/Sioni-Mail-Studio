@@ -1,0 +1,8 @@
+.calendar-delegates {display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.calendar-delegates p,.calendar-delegates .field {margin:0}
+.delegate-tools {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.delegate-list {min-width:0;max-height:47vh;overflow:auto}
+.delegate-row {padding:10px 0;display:grid;gap:5px;border-top:1px solid var(--line)}
+.delegate-row .delegate-tools {margin-top:3px}
+.delegate-private:not([hidden]) {display:flex;align-items:center;gap:8px}
+.delegate-private input {flex-shrink:0}

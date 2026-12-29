@@ -1,0 +1,81 @@
+{
+  "root": {
+    "signed": {
+      "_type": "root",
+      "version": 1,
+      "spec_version": "1.0.31",
+      "expires": "2035-01-01T00:00:00Z",
+      "consistent_snapshot": false,
+      "keys": {
+        "19a54bae40fa37989705258e9a58c84a16a2fed79fedd995862d4f20df77636b": {
+          "keytype": "ed25519",
+          "scheme": "ed25519",
+          "keyval": {
+            "public": "6e7384b08c67290c0510cd28ea7d6070014f7785594bbc32a31ecd736af1f655"
+          }
+        },
+        "c534a93af66473654b6469b7dc6fa95ee6167a7e837ad34e3fc0d99005b536be": {
+          "keytype": "ed25519",
+          "scheme": "ed25519",
+          "keyval": {
+            "public": "cb0cf1e0f1c8495d94c9af48ae796414e7c52fadd2941a9064d44897636a49c8"
+          }
+        },
+        "9a55f0fc32e9783b1621b619292af914095fa707ac79a0e1add15b3467b57c87": {
+          "keytype": "ed25519",
+          "scheme": "ed25519",
+          "keyval": {
+            "public": "90bc9b8d98298c06ad915530c32bed82fab2213a44d6d2e5b9fafddc5ab3dd8a"
+          }
+        },
+        "73c3781886142efcd57ee269319bb5eb3ce92c4c0de8d5a326162ec19dbdf249": {
+          "keytype": "ed25519",
+          "scheme": "ed25519",
+          "keyval": {
+            "public": "ebc505624841b303b627b6d6dca550a019898c126a394fbc67e9806516fbaae7"
+          }
+        }
+      },
+      "roles": {
+        "root": {
+          "keyids": [
+            "19a54bae40fa37989705258e9a58c84a16a2fed79fedd995862d4f20df77636b"
+          ],
+          "threshold": 1
+        },
+        "timestamp": {
+          "keyids": [
+            "c534a93af66473654b6469b7dc6fa95ee6167a7e837ad34e3fc0d99005b536be"
+          ],
+          "threshold": 1
+        },
+        "snapshot": {
+          "keyids": [
+            "9a55f0fc32e9783b1621b619292af914095fa707ac79a0e1add15b3467b57c87"
+          ],
+          "threshold": 1
+        },
+        "targets": {
+          "keyids": [
+            "73c3781886142efcd57ee269319bb5eb3ce92c4c0de8d5a326162ec19dbdf249"
+          ],
+          "threshold": 1
+        }
+      }
+    },
+    "signatures": [
+      {
+        "keyid": "19a54bae40fa37989705258e9a58c84a16a2fed79fedd995862d4f20df77636b",
+        "sig": "b635fdf05aeff2e679324049ef53b9266ed438c8dcfa276bb190515f25ecf9fab621590478bf39526f835d81e92e2d6c7d7a85b3fbaea92abb2591c285181d09"
+      }
+    ]
+  },
+  "repository": {
+    "metadata/2.root.json": "{\"signatures\":[{\"keyid\":\"19a54bae40fa37989705258e9a58c84a16a2fed79fedd995862d4f20df77636b\",\"sig\":\"d79437163c3117b87ddfee16ab60dc9b97d27f1ee7ecb1f21179da3cf9aa9aef8e32fa77e24427ae0a63ac6c941df263fd9cdb3e3f072de92145c8a38181b406\"},{\"keyid\":\"eb00a162fc29c173bc0f47dd52a8c2a1e07203eadd29a49a52e081200f79ef01\",\"sig\":\"e8c7f6b6b4c5cf4be85f23dd1f3b05d04fb11afb87f55414cc561b44c329804326c93db51944f8cc66b01f2409fd2a762e83ae3ef0671f3775cb89dcf3af980d\"}],\"signed\":{\"_type\":\"root\",\"consistent_snapshot\":false,\"expires\":\"2035-01-01T00:00:00Z\",\"keys\":{\"73c3781886142efcd57ee269319bb5eb3ce92c4c0de8d5a326162ec19dbdf249\":{\"keytype\":\"ed25519\",\"keyval\":{\"public\":\"ebc505624841b303b627b6d6dca550a019898c126a394fbc67e9806516fbaae7\"},\"scheme\":\"ed25519\"},\"9a55f0fc32e9783b1621b619292af914095fa707ac79a0e1add15b3467b57c87\":{\"keytype\":\"ed25519\",\"keyval\":{\"public\":\"90bc9b8d98298c06ad915530c32bed82fab2213a44d6d2e5b9fafddc5ab3dd8a\"},\"scheme\":\"ed25519\"},\"c534a93af66473654b6469b7dc6fa95ee6167a7e837ad34e3fc0d99005b536be\":{\"keytype\":\"ed25519\",\"keyval\":{\"public\":\"cb0cf1e0f1c8495d94c9af48ae796414e7c52fadd2941a9064d44897636a49c8\"},\"scheme\":\"ed25519\"},\"eb00a162fc29c173bc0f47dd52a8c2a1e07203eadd29a49a52e081200f79ef01\":{\"keytype\":\"ed25519\",\"keyval\":{\"public\":\"f8c47963efe56ee747caaa87a367b5219fc7152f8f42c1eaa9e77e9cf06d1425\"},\"scheme\":\"ed25519\"}},\"roles\":{\"root\":{\"keyids\":[\"eb00a162fc29c173bc0f47dd52a8c2a1e07203eadd29a49a52e081200f79ef01\"],\"threshold\":1},\"snapshot\":{\"keyids\":[\"9a55f0fc32e9783b1621b619292af914095fa707ac79a0e1add15b3467b57c87\"],\"threshold\":1},\"targets\":{\"keyids\":[\"73c3781886142efcd57ee269319bb5eb3ce92c4c0de8d5a326162ec19dbdf249\"],\"threshold\":1},\"timestamp\":{\"keyids\":[\"c534a93af66473654b6469b7dc6fa95ee6167a7e837ad34e3fc0d99005b536be\"],\"threshold\":1}},\"spec_version\":\"1.0.31\",\"version\":2}}",
+    "metadata/timestamp.json": "{\"signatures\":[{\"keyid\":\"c534a93af66473654b6469b7dc6fa95ee6167a7e837ad34e3fc0d99005b536be\",\"sig\":\"778bf749ac1c6e134b679b229e684ea23e7ec91e2ff637dd8ec74d0c603b8dcaba65dac6bf3a7f8ac40ccdc55a45d1e69f2cceb21b51ee70de994c317deb9804\"}],\"signed\":{\"_type\":\"timestamp\",\"expires\":\"2035-01-01T00:00:00Z\",\"meta\":{\"snapshot.json\":{\"hashes\":{\"sha256\":\"c97fa5aa0b014254cabd89a49d3616dc57727d204581268b9b9456e2511b2053\"},\"length\":467,\"version\":4}},\"spec_version\":\"1.0.31\",\"version\":4}}",
+    "metadata/snapshot.json": "{\"signatures\":[{\"keyid\":\"9a55f0fc32e9783b1621b619292af914095fa707ac79a0e1add15b3467b57c87\",\"sig\":\"d3db1cd2929c9b5ab4361fe4971a12760ee735e38fa98c15a507202c7d7ba59cea99a91267258ec9630ab9758ca8a2c974b00a5159b3f9701a3208a96ddeb905\"}],\"signed\":{\"_type\":\"snapshot\",\"expires\":\"2035-01-01T00:00:00Z\",\"meta\":{\"targets.json\":{\"hashes\":{\"sha256\":\"06eef48b59e22c3b53e634118e5b9601eae0307e42c81cb52cb765ffd9b2a490\"},\"length\":638,\"version\":4}},\"spec_version\":\"1.0.31\",\"version\":4}}",
+    "metadata/targets.json": "{\"signatures\":[{\"keyid\":\"73c3781886142efcd57ee269319bb5eb3ce92c4c0de8d5a326162ec19dbdf249\",\"sig\":\"b0f6476d2d57db33a69452c0dc16acc6163077e06cac7214e2f243ffbdb63847f3a9ee226a17b21b4560bd7ba5f7418cfd89603dc6ae2e8c6dce71ee57a1220c\"}],\"signed\":{\"_type\":\"targets\",\"expires\":\"2035-01-01T00:00:00Z\",\"spec_version\":\"1.0.31\",\"targets\":{\"catalog.json\":{\"hashes\":{\"sha256\":\"dbd1ce21a825488b7b9f76ab225cfebe0baf54acb52d990047588eafd36f73ca\"},\"length\":389},\"packages/6b4dee684c803361db58b79e17f3645dae92240c42468d3ad8d006891ec6289c.exe\":{\"hashes\":{\"sha256\":\"6b4dee684c803361db58b79e17f3645dae92240c42468d3ad8d006891ec6289c\"},\"length\":20}},\"version\":4}}",
+    "targets/catalog.json": "{\"releases\":[{\"app_id\":\"sioni-mail-studio\",\"app_name\":\"Sioni Mail Studio\",\"arch\":\"x64\",\"build\":2,\"channel\":\"test\",\"kind\":\"installer\",\"length\":20,\"min_windows\":\"10.0\",\"notes\":\"Test mit Umlaut ä\",\"sha256\":\"6b4dee684c803361db58b79e17f3645dae92240c42468d3ad8d006891ec6289c\",\"target\":\"packages/6b4dee684c803361db58b79e17f3645dae92240c42468d3ad8d006891ec6289c.exe\",\"version\":\"8.2\"}],\"schema\":1}",
+    "targets/packages/6b4dee684c803361db58b79e17f3645dae92240c42468d3ad8d006891ec6289c.exe": "MZ-Sioni-Update-Test"
+  }
+}

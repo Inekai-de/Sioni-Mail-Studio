@@ -3,7 +3,7 @@
 ## Installation oder Update
 
 1. Lade das Setup und die SHA-256-Liste aus derselben Veröffentlichung herunter.
-2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.3_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
+2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.3.1_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
 3. Sichere ein vorhandenes Profil vollständig und schließe Sioni. Für ein Update verwende den bisherigen Installationsordner.
 4. Öffne nach der Installation zuerst ein Testprofil. Prüfe Posteingang, Kalender und Anhänge, bevor du mit produktiven Daten arbeitest.
 

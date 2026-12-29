@@ -1,0 +1,29 @@
+/* Personal blocks follow the booked appointment but do not modify its height. */
+.calendar-page .reserved-time,.calendar-page .work-second-band{position:absolute;inset-inline:0;pointer-events:none}
+.calendar-page .work-second-band{background:color-mix(in srgb,var(--muted) 12%,transparent)}
+.calendar-page .plan-track .work-second-band{inset-inline:auto;inset-block:0}
+.calendar-page .reserved-time{
+  --reserve-color:var(--accent,#3985ff);
+  color:var(--text);padding-inline:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  line-height:1.1;display:flex;align-items:center;font-size:11px;font-weight:600;
+  background:repeating-linear-gradient(130deg,color-mix(in srgb,var(--reserve-color) 20%,transparent) 0 3px,
+    color-mix(in srgb,var(--reserve-color) 8%,transparent) 3px 7px);
+  border-left:3px dashed var(--reserve-color)
+}
+.calendar-page .reserved-time.prep{--reserve-color:#28a682}
+.buffer-fields{margin:0 0 8px}
+.buffer-fields>summary{cursor:pointer;font-size:13px;font-weight:500;line-height:1.6}
+.buffer-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+.buffer-inputs .field,.buffer-inputs input{width:100%;min-width:0}
+.buffer-notice{margin:3px 0 8px;padding:4px 8px;border-left:3px solid #d99b42;background:color-mix(in srgb,#d99b42 10%,transparent)}
+.buffer-notice .toolrow{flex-wrap:wrap;gap:4px}
+.buffer-suggestion{font-size:12px;padding:3px 6px}
+.work-options fieldset div.has-work-split{grid-template-columns:minmax(83px,1fr) repeat(2,minmax(79px,89px)) minmax(75px,1fr) 28px;column-gap:5px}
+.work-second-toggle{padding:0;min-width:28px;height:29px;font-size:19px;justify-content:center}
+.work-second-fields:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;grid-column:2/4}
+@media(max-width:540px){
+  .work-options fieldset div.has-work-split{grid-template-columns:minmax(68px,1fr) repeat(2,minmax(68px,86px)) 26px}
+  .work-options fieldset .has-work-split .work-place{grid-row:3;grid-column:2/4}
+  .work-options fieldset .work-split{grid-column:4;grid-row:1}
+  .buffer-inputs{grid-template-columns:1fr}
+}

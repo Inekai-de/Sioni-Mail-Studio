@@ -1,0 +1,22 @@
+.compose-view .link-cards:not([hidden]){
+  display:flex;flex:0 0 auto;overflow-x:auto;gap:8px;
+  padding:5px 16px;border-bottom:1px solid var(--line)
+}
+.link-cards .document-card{
+  display:flex;align-items:center;gap:2px;max-width:100%;flex-shrink:0;
+  border:1px solid var(--line);border-radius:5px;padding:1px 3px
+}
+.document-card .card-open{min-width:0;text-align:start;padding:4px 6px}
+.document-card .card-open .txt{display:grid;min-width:0;max-width:22em;text-align:start}
+.document-card .card-open :is(bdi,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.document-card .card-open bdi{font-size:13px;font-weight:600}
+.document-card .card-open small,.card-file-summary bdi{color:var(--muted)}
+.document-card .card-inspect{flex-shrink:0;max-width:45%;font-size:12px;padding:4px 6px;color:var(--link-ink,#a6d3ff)}
+.card-file-summary,.card-permissions,.card-confirmation{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.card-file-summary,.card-grants{padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.card-grants{max-height:28vh;overflow-y:auto}
+.card-grants>div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:3px 0}
+.card-grants>div>small{grid-column:1/-1}
+.card-permissions p,.card-confirmation p{margin:2px 0 8px}
+.card-confirmation .card-recipient{font-size:15px}
+@media(max-width:500px){.document-card .card-inspect .txt{display:none}.card-permissions .fields2{grid-template-columns:minmax(0,1fr)}}

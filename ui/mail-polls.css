@@ -1,0 +1,14 @@
+.poll-panel,.poll-options,.poll-option{display:grid;min-width:0;gap:10px;overflow-wrap:anywhere}
+.poll-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.poll-line .field,.poll-line input:not([type=checkbox]){flex:1;min-width:135px;margin:0}
+.poll-option{gap:4px;padding-block:6px}
+.poll-option progress{width:100%;height:8px;accent-color:var(--accent)}
+.poll-option summary{cursor:pointer}
+.poll-panel h3,.poll-panel p{margin:0}
+.poll-panel article{border-top:1px solid var(--border);padding-block:10px}
+/* Keep the primary action legible when the folder pane is narrow. */
+.folder-commands:has(>button:nth-child(3)){container:mail-actions / inline-size}
+@container mail-actions (width < 200px) {
+  .folder-commands button.primary .ico{display:none}
+  .folder-commands button.icon{width:26px;min-width:26px;padding-inline:3px}
+}

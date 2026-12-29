@@ -1,0 +1,114 @@
+.controls .about-control {
+  color: var(--link-ink, #9bcaff);
+}
+#dialog:has(.about-panel) {
+  width: min(512px, calc(100vw - 24px));
+}
+#dialog:has(.about-panel) #dialog-body {
+  min-height: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+#dialog:has(.about-panel) header,
+#dialog:has(.about-panel) footer {
+  flex: none;
+}
+.about-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 25px 27px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(115deg, var(--selected, #19354d), var(--period-surface, #1b2b3c) 64%, var(--panel));
+}
+.about-identity img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  flex: none;
+}
+.about-identity h3 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.about-identity p {
+  margin: 5px 0 10px;
+  font-size: 14px;
+  color: var(--surface-ink, #c8d8e7);
+}
+.about-version {
+  display: inline-block;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  background: var(--selected, #213e55);
+  color: var(--link-ink, #b3dcff);
+}
+.about-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px 22px;
+  margin: 0;
+  padding: 21px 27px;
+}
+.about-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.about-facts dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.about-usage {
+  margin: 0 27px 16px;
+  line-height: 1.5;
+}
+.about-licenses {
+  margin: 0 27px 19px;
+  border-top: 1px solid var(--line);
+}
+.about-licenses details {
+  border-bottom: 1px solid var(--line);
+}
+.about-licenses summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--link-ink, #b9d9f6);
+  font-size: 14px;
+}
+.about-licenses summary::-webkit-details-marker { display: none; }
+.about-licenses summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.about-licenses summary:hover { color: var(--text); }
+.about-licenses summary .ico { width: 15px; height: 15px; }
+.about-licenses details[open] summary .ico { transform: rotate(90deg); }
+.about-license-text {
+  padding: 0 2px 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--surface-ink, #c0cddc);
+}
+.about-license-text p, .about-license-text h4 { margin: 0 0 9px; white-space: pre-line; }
+.about-license-text > :last-child { margin-bottom: 0; }
+.about-credit { display: none; }
+#dialog:has(.about-panel) .about-credit { display: block; margin-right: auto; color: var(--muted); }
+@media (max-height: 550px), (max-width: 480px) {
+  .about-identity { gap: 12px; padding: 15px 18px; }
+  .about-identity img { width: 55px; height: 55px; }
+  .about-identity h3 { font-size: 22px; }
+  .about-identity p { margin: 3px 0 6px; }
+  .about-facts { gap: 10px 16px; padding: 14px 18px; }
+  .about-usage { margin: 0 18px 12px; }
+  .about-licenses { margin: 0 18px 12px; }
+  .about-licenses summary { padding-block: 8px; }
+}

@@ -1,0 +1,6 @@
+.mailrow button.archive-copies {
+  display:inline-flex; align-items:center; gap:3px; min-height:0;
+  vertical-align:middle; padding:0 4px; font-size:11px; color:var(--link-ink);
+}
+.mailrow .archive-copies .ico { width:13px; height:13px; }
+.archive-locations .menu-item .txt {overflow-wrap:anywhere;white-space:normal;text-align:start}

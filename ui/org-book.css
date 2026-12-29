@@ -1,0 +1,11 @@
+#dialog:has(.org-book){width:min(680px,94vw)}
+.org-book .org-actions,.org-book .org-entry{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.org-book .org-panel,.org-book .org-confirm{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere}
+.org-book .org-confirm{padding:10px;border:1px solid var(--line);border-radius:5px}
+.org-book .org-entry{border-bottom:1px solid var(--line);padding-block:3px}
+.org-book .org-entry .check,.org-book .org-actions input{flex:1 1 190px;min-width:0}
+.org-book .org-actions select{max-width:100%}
+.org-book .org-actions strong,.org-book .org-entry .check span{overflow-wrap:anywhere;min-width:0}
+.org-book .org-entry .check span{gap:2px}
+.org-book .org-panel[inert]{opacity:.75}
+.org-book small:empty{display:none}

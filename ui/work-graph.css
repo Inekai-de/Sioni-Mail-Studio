@@ -1,0 +1,8 @@
+dialog.work-grant{width:min(490px,94vw)}
+.work-grant-body{padding:14px 17px;overflow:auto}
+.work-grant-body .field{display:grid;gap:4px;margin:0 0 10px}
+.work-grant-body :is(input,select){min-width:0;width:100%}
+.work-grant-body p{overflow-wrap:anywhere;line-height:1.45}
+.work-grant-body p:empty{display:none}
+.work-grant-error{color:var(--negative-ink,#ffb2a8)}
+dialog.work-grant footer{flex-wrap:wrap}

@@ -1,0 +1,12 @@
+.ms-meet-option {margin:8px 0}
+.ms-meet-box,.ms-meet-link {grid-column:1/-1;min-width:0;margin:4px 0 12px}
+.ms-meet-note {display:block;margin:4px 0 8px;line-height:1.35}
+.ms-meet-link .field,.ms-meet-link .ms-join {width:100%;min-width:0}
+.ms-meet-link button {margin-right:8px}
+.ms-meet-box[hidden],.ms-meet-option[hidden],.ms-group-id[hidden] {display:none!important}
+.ms-guests[hidden] {display:none!important}
+.ms-guests .field,.ms-guest-move .field,.ms-guest-cancel .field {margin:8px 0}
+.ms-guests textarea {min-height:3em;height:3.6em;resize:vertical}
+.ms-guest-review,.ms-guest-entry,.ms-meet-link {overflow-wrap:anywhere}
+.ms-guest-review .dialog-detail,.ms-meet-link .dialog-detail {white-space:pre-wrap}
+.ms-guest-review h3 {margin:0 0 6px}

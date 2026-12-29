@@ -1,26 +1,62 @@
 # Sioni Mail Studio
 
-Ein kostenloser E-Mail-Client für Windows x64. Sioni bündelt E-Mails, Kalender, Kontakte, Anhänge, Aufgaben und Notizen in einer Anwendung. Die lokalen Funktionen arbeiten ohne KI.
+Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer, Kalender, Kontakte, Anhänge, Aufgaben und Notizen in einem Fenster zusammen. Entwickelt in Rust, ohne KI-Funktionen.
 
-[Downloads und Versionshinweise](https://github.com/Inekai-de/Sioni-Mail-Studio/releases) · [Erste Schritte](ERSTE_SCHRITTE.md) · [Sicherheit](SECURITY.md) · [Lizenz](LICENSE)
+**[Version 2.3.1 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.1)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
 
-## Was im Alltag hilft
+![Posteingang mit zwei Konten, farbigen Favoriten und geöffneter Nachricht](screenshots/posteingang.png)
 
-- **Mehrere Postfächer** – IMAP und POP3, gemeinsamer Posteingang, Regeln und farbige Mail-Favoriten.
-- **Anhänge finden** – nach Dateityp, Absender und Zeitraum filtern. Die lokale Übersicht berücksichtigt bereits geladene Inhalte.
-- **Termine planen** – per Doppelklick direkt in der Monatsansicht bearbeiten. Für unregelmäßige Treffen mehrere einzelne Folgetage auswählen.
-- **Daten mitnehmen** – Postfächer exportieren oder eine vollständige Sicherung für den Gerätewechsel erstellen. Eine Sicherung der Einrichtung allein enthält keinen vollständigen Mailbestand.
+## Welche Datei brauche ich?
 
-## Windows x64 · Version 2.3
+| Download | Verwendung |
+| --- | --- |
+| [Setup für Windows x64](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Setup_Windows_x64.exe) | Installation und Aktualisierung einer vorhandenen Installation |
+| [Portable Version](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Portable_x64.zip) | Komplett in einen beschreibbaren Ordner entpacken und SioniMailStudio.exe starten |
+| [Vollständiges Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Quellcode.zip) | Eigener Build mit den zugehörigen Ressourcen und Abhängigkeiten |
+| [SHA-256-Prüfsummen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/SHA256SUMS.txt) | Heruntergeladene Dateien vor dem Öffnen vergleichen |
 
-Für die reguläre Installation ist die Datei mit der Endung `_Setup_Windows_x64.exe` vorgesehen. Die portable Ausgabe als ZIP vollständig in einen eigenen beschreibbaren Ordner entpacken. Beide Varianten benötigen Microsoft Edge WebView2.
+**Vorabversion.** Die Windows-Pakete sind unsigniert. Die Installationsprüfung erfolgt unter Wine. Der Praxistest unter Windows 11 mit WebView2 und Virenschutz steht aus. Vor einem Update das Profil vollständig sichern und die Wiederherstellung prüfen.
 
-Updates erfolgen manuell über die Downloads der jeweiligen Version. Die automatische Updateprüfung ist deaktiviert. Der Hinweis „private Version“ in der Hilfe bezieht sich auf diese Einstellung.
+## Im Alltag
 
-Das Paket ist nicht digital signiert. Vor dem Update eine vollständige Sicherung erstellen. Bei einer Warnung des Virenschutzes die Installation anhalten und die Herkunft prüfen. Für den ersten Test empfiehlt sich ein getrenntes Profil.
+- **Posteingang** · IMAP- und POP3-Konten gemeinsam lesen, nach ungelesenen Nachrichten filtern und Absender farbig hervorheben. Die Häkchen für die aktuelle Auswahl sind unabhängig von Markierungen und Favoriten.
+- **Anhänge** · Suche nach dem Dateinamen oder dem Absender. Grenze die Treffer nach Dateityp, Zeitraum, Größe und Postfach ein.
+- **Kalender** · Öffne einen Termin im Monatskalender per Doppelklick. Für unregelmäßige Treffen kannst du mehrere einzelne Folgetage auswählen, ohne eine feste Serie anzulegen.
+- **Organisation** · Verwalte Kontakte, erstelle Aufgaben aus Nachrichten und halte private Notizen fest.
 
-## Rückmeldungen
+### Anhänge finden
 
-Bitte beschreibe den Ablauf, die erwartete und die tatsächliche Anzeige. Hilfreich sind die Sioni-Version, die Windows-Version und die Skalierung. Entferne Namen, Adressen und Nachrichteninhalte aus Bildschirmbildern. Für vertrauliche Meldungen beachte [SECURITY.md](SECURITY.md).
+![Anhangsliste mit Dateitypen und Filtern](screenshots/anhaenge.png)
 
-Sioni Mail Studio ist Freeware von Chris Dimperl. Die Nutzungsbedingungen stehen in der [Lizenz](LICENSE). Für mitgelieferte Komponenten gelten die [Hinweise der jeweiligen Rechteinhaber](THIRD_PARTY_NOTICES.md).
+### Monatsübersicht und kompakter Termin
+
+![Kalender im dunklen Design mit Tagesagenda](screenshots/kalender.png)
+
+<details>
+<summary>Termin bearbeiten</summary>
+
+![Kompakte Terminansicht mit weiteren Optionen](screenshots/termin.png)
+
+</details>
+
+### Updates
+
+Unter **Einstellungen → Allgemein → Updates** prüft „Jetzt prüfen“ den signierten Katalog auf updates.sioni.de. Die automatische Prüfung beim Start ist optional. GitHub-Veröffentlichungen können dem Katalog zeitlich voraus sein.
+
+![Manuelle Update-Prüfung und optionale Einstellungen](screenshots/updates.png)
+
+Alle Abbildungen zeigen die Programmoberfläche mit erfundenen Beispieldaten in einer Chromium-Testumgebung.
+
+## Selbst bauen
+
+Der Git-Bestand zeigt den Anwendungscode. Zum Bauen das **vollständige Quellpaket** oben verwenden. Es enthält auch die lokalen Cargo-Pakete, Grafiken, PDF.js, Lizenztexte und Windows-Laufzeitkomponenten, die in den automatisch erzeugten GitHub-Archiven fehlen.
+
+1. Unter Windows x64 Rust mit dem Ziel x86_64-pc-windows-msvc, Visual Studio C++ Build Tools und Windows SDK einrichten. Für den Installer zusätzlich Inno Setup 7 installieren.
+2. Das Quellpaket in einen eigenen Ordner entpacken. Eigene Änderungen an src oder ui dort übernehmen.
+3. Im Ordner mit Cargo.toml **make_onedir.cmd** ausführen. Für das Setup **make_installer.cmd** verwenden. Zum Starten wird Microsoft Edge WebView2 benötigt.
+
+## Lizenz und Rückmeldungen
+
+Sioni Mail Studio ist ein kostenloses Privatprojekt von Chris Dimperl. Für den eigenen Code und die eigene Dokumentation gilt die [MIT-Lizenz](LICENSE). [Drittkomponenten](THIRD_PARTY_NOTICES.md) behalten ihre jeweiligen Lizenzen. Zwingende gesetzliche Rechte bleiben unberührt.
+
+Für Fehlerberichte bitte Windows-Version, Sioni-Version und Schritte zum Nachstellen angeben. Persönliche Informationen vor dem Hochladen entfernen. Für Sicherheitsmeldungen gelten die [Hinweise zur vertraulichen Meldung](SECURITY.md).
