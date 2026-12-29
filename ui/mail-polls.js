@@ -187,7 +187,12 @@ const MailPolls=(()=>{
       input.type=dates?"datetime-local":"text";
       input.required=true;input.setAttribute("aria-label",tr(dates?"Terminoption":"Antwortoption"));
       const del=ib(tr("Entfernen"),"trash",()=>row.remove());
-      const row=line(input,del);options.append(row);input.focus();
+      const row=line(input,del);
+      if(dates){
+        const place=el("input","place25");place.placeholder=place.ariaLabel="Ort";place.maxLength=160;
+        place.value=preset?.places25?.[options.children.length]||"";del.before(place)
+      }
+      options.append(row);input.focus();
     }
     if(preset){
       question.value=[preset.title,preset.location].filter(Boolean).join(" · ");
@@ -201,7 +206,7 @@ const MailPolls=(()=>{
       until,el("small","dialog-detail",tr("Es zählt der erste lokale Eingang vor der Frist. Danach siehst du die Ergebnisse weiterhin.")),
       el("small","dialog-detail",tr(dates?"Pro Termin wählen oder in der ersten Zeile antworten, z. B. 1+, 2?, 3- (Zusage, vielleicht, Absage). 0 sagt alle Termine ab. Die letzte Antwort je Termin zählt.":"Eine Option anklicken oder mit ihrer Nummer in der ersten Zeile antworten.")),confirm);
     modal(tr(dates?"Neue Terminumfrage":"Neue Umfrage"),panel,async()=>{
-      const values=[...options.querySelectorAll("input")].map(node=>{
+      const values=[...options.querySelectorAll("input:not(.place25)")].map(node=>{
         if(!dates)return node.value.trim();
         const d=new Date(node.value);
         if(Planner.iso(d)+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")!==node.value)
@@ -211,7 +216,7 @@ const MailPolls=(()=>{
       const end=deadline.value?new Date(deadline.value):null;
       if(end && (!Number.isFinite(end.getTime()) || Planner.iso(end)+"T"+String(end.getHours()).padStart(2,"0")+":"+String(end.getMinutes()).padStart(2,"0")!==deadline.value))
         throw Error(tr("Ungültige Frist."));
-      const args={deadline:end?Math.floor(end.getTime()/1000):null,account:Number(account.value),question:question.value.trim(),to:RecipientPicker.spans(to.value).map(x=>x.raw.trim()).filter(Boolean).join(", "),lists:selectedLists(),options:values,
+      const args={deadline:end?Math.floor(end.getTime()/1000):null,account:Number(account.value),question:question.value.trim(),to:RecipientPicker.spans(to.value).map(x=>x.raw.trim()).filter(Boolean).join(", "),lists:selectedLists(),options:values,places25:[...options.querySelectorAll(".place25")].map(x=>x.value.trim()),
         dates,optional:[...roles.querySelectorAll("input:checked")].map(x=>x.value),reserve:reserve.checked,
         remindAt:alarm.value?Math.floor(Date.parse(alarm.value)/1000):0,minutes:Number(minutes.value),confirmed:send.checked,delay:Number(state.prefs.undo_seconds??10),token};
       panel.inert=true;
@@ -237,7 +242,7 @@ const MailPolls=(()=>{
     modal(tr("Termin übernehmen"),panel,async()=>{
       const day=new Date(o.start),after=new Date(o.end);after.setDate(after.getDate()+1);
       const data=await call("availabilityData",{ids:[0],local_ids:target.value?[+target.value]:[],from:Planner.iso(day),until:Planner.iso(after)});
-      const event={title:p.question,start:o.start,end:o.end,location:""};
+      const event={title:p.question,start:o.start,end:o.end,location:o.location||""};
       if(conference?.value)event.description=conference.value;
       event.id=await call("savePlannedMeeting",{...event,local_calendar:+target.value||null,version:data.version,token:p.id});
       await call("mailPollClose",{token:p.id});

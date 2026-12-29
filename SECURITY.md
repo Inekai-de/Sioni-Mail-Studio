@@ -4,7 +4,7 @@ Bitte veröffentliche keine Nachrichten, Zugangsdaten, Datenbanken, Sicherungen 
 
 Für einen Sicherheitsbericht verwende die private Meldefunktion von GitHub, sofern sie für dieses Repository aktiviert ist. Andernfalls frage in einem GitHub-Issue ohne technische Einzelheiten nach einem vertraulichen Meldeweg. Veröffentliche keine vertraulichen Details in Issues.
 
-Sioni Mail Studio 2.4 ist unsigniert. Die Prüfsummen dienen dem Vergleich mit den veröffentlichten Dateien. Sie ersetzen keine digitale Signatur. Bei abweichenden Werten die Datei nicht starten.
+Sioni Mail Studio 2.5 ist unsigniert. Die Prüfsummen dienen dem Vergleich mit den veröffentlichten Dateien. Sie ersetzen keine digitale Signatur. Bei abweichenden Werten die Datei nicht starten.
 
 App-Sperre, Datenbankverschlüsselung und Sicherungskennwort schützen unterschiedliche Bereiche. Bewahre Schlüssel getrennt von Sicherungen auf und beachte, dass Exporte, temporäre Dateien und ältere Kopien außerhalb der Datenbank liegen können.
 

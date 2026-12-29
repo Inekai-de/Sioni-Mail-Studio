@@ -729,10 +729,9 @@ const Follow221=(()=>{
       const data=current24();
       if(data.all_day||chosen.size<2)return notify("Mindestens zwei Tage mit Uhrzeit wählen.");
       const dates=[...chosen].sort().map(date=>entry24(data,date));
-      const places=[...new Set(dates.map(v=>v.location??data.location))];
-      if(places.length>1)return notify("Für eine gemeinsame Umfrage bitte denselben Ort wählen.");
+      const places25=dates.map(v=>v.location??data.location??"");
       const local=d=>day(d)+"T"+clock(d);
-      MailPolls.create(true,{title:data.title,location:places[0],minutes:Math.max(1,Math.round((Date.parse(data.end||data.start)-Date.parse(data.start))/60000)),dates:dates.map(v=>local(new Date(v.start))),guests:guests.checked?preview.map(g=>g.address):[]})
+      MailPolls.create(true,{title:data.title,places25,minutes:Math.max(1,Math.round((Date.parse(data.end||data.start)-Date.parse(data.start))/60000)),dates:dates.map(v=>local(new Date(v.start))),guests:guests.checked?preview.map(g=>g.address):[]})
     });
     box.append(poll);
     function draw(){

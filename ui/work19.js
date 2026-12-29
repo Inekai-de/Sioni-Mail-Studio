@@ -131,11 +131,20 @@ const Work19=(()=>{
      group.ontoggle=async()=>{
        if(!group.open||state.locked)return;
        try{
-         const r=await call("list",params24(search,0,10));
+         const limits=saved("limits25",{}),limit=[5,10,25].includes(limits[id])?limits[id]:10;
+         const r=await call("list",params24(search,0,limit));
          if(!group.isConnected||state.locked)return;
          body.replaceChildren();
-         for(const m of (r.rows||r.items||r).slice(0,10))body.append(btn(m.sender+" · "+m.subject,()=>open(m.id)));
-         if(!body.children.length)body.textContent="Keine Treffer."
+         for(const m of (r.rows||r.items||r).slice(0,limit))body.append(btn(m.sender+" · "+m.subject,()=>open(m.id)));
+         if(!body.children.length)body.textContent="Keine Treffer.";
+         const amount=el("select");amount.ariaLabel="Trefferzahl · "+search.name;
+         for(const v of [5,10,25])amount.add(new Option(v+" Treffer",v));amount.value=limit;
+         amount.onchange=()=>{save("limits25",{...saved("limits25",{}),[id]:+amount.value});group.ontoggle()};
+         body.append(amount,btn("Alle Treffer öffnen",()=>{
+           MailComfort.rememberSearchOrigin();
+           Object.assign(state,{filters:{...search.filters},searchActive:true,searchFolderScope:!!search.folder_only,kind:search.folder_only?search.kind||"all":"all",folder:search.folder_only?search.folder_id||0:0,account:search.account_id||0,localScope:!!search.local_only,category:search.category||"",title:search.name,query:search.query||"",tab:search.tab||"",selected:0});
+           state.checked.clear();$("#search").value=state.query;mail()
+         }))
        }catch(e){showError(e)}
      }
    }

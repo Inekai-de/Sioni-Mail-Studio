@@ -324,7 +324,10 @@ const EventEditor = (() => {
       const suggest=()=>{
         if(custom||all.checked)return;
         const minutes=state.prefs?.planner_grid?.plan133?.[privacy?.checked?"private":"business"];
-        if(minutes){duration=minutes*60000;moveEnd();}
+        if(minutes){
+          const cut=!privacy?.checked&&state.prefs.planner_grid.plan133.shorten25&&minutes>5?(minutes<60?5:10):0;
+          duration=(minutes-cut)*60000;moveEnd();
+        }
       };
       suggest();privacy?.addEventListener("change",suggest);
       end.addEventListener("input",()=>custom=true);

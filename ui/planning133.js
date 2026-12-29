@@ -12,6 +12,9 @@ const Planning133=(()=>{
       label.append(input);defaults.append(label);return input;
     }
     const business=field("Geschäftlich","business"),priv=field("Privat","private");
+    const shorten=el("input"),option=el("label","","check");
+    shorten.type="checkbox";shorten.checked=!!c.shorten25;
+    option.append(shorten,"Neue geschäftliche Termine kürzen · unter einer Stunde um 5, sonst um 10 Minuten");box.append(option);
     const zone=el("select"),label=el("label",tr("Zweite Zeitzone"),"field");
     zone.id="zone133";zone.add(new Option(tr("Aus"),""));
     for(const z of new Set(["UTC",...(Intl.supportedValuesOf?.("timeZone")||["Europe/Berlin","America/New_York","Asia/Tokyo"])]))zone.add(new Option(z,z));
@@ -37,7 +40,7 @@ const Planning133=(()=>{
     }
     box.append(label,third,button("Zeitzonen tauschen","calendar",()=>{const v=other.value;other.value=zone.value;zone.value=v;const n=nick.value;nick.value=nick3.value;nick3.value=n}),rows,button(tr("Sperrzeit hinzufügen"),"plus",()=>add()));parent.append(box);
     box.addEventListener("invalid",()=>box.open=true,true);
-    return ()=>({business:+business.value,private:+priv.value,zone:zone.value,third:other.value,names:{...c.names,[zone.value]:nick.value.trim(),[other.value]:nick3.value.trim()},blocks:[...rows.children].map(r=>r.read())});
+    return ()=>({shorten25:shorten.checked,business:+business.value,private:+priv.value,zone:zone.value,third:other.value,names:{...c.names,[zone.value]:nick.value.trim(),[other.value]:nick3.value.trim()},blocks:[...rows.children].map(r=>r.read())});
   }
   function type(value){
     const key=["online","onsite","hybrid"].find((x,i)=>[x,tr(["Online","Vor Ort","Hybrid"][i]).toLowerCase()].includes(value.trim().toLowerCase()));

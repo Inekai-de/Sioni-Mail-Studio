@@ -469,6 +469,7 @@ function status() {
   box.append(countButton);
 }
 window.sioniProgress = (p) => {
+  if(p.activity==="appUpdate"){AppUpdates.progress(p);return;}
   if(p.backupOperation){BackupSchedule.progress(p);return;}
   MailComfort.progress(p);
   ProtocolWizard.progress(p);
@@ -1604,17 +1605,9 @@ async function safeSourceMenu(id) {
 function messageMenu(m, ids) {
   if (m.folder_kind === "outbox") return MailTools.outboxMenu(m);
   const panel = document.createElement("div");
-  panel.className = "message-actions compact-actions";
-  function addGroup(title, items) {
-    const section = document.createElement("section");
-    const heading = document.createElement("h3");
-    heading.id = "message-action-group-" + panel.childElementCount;
-    heading.textContent = title;
-    section.setAttribute("aria-labelledby", heading.id);
-    section.append(heading, ...items.map(menuItem));
-    panel.append(section);
-  }
-
+  panel.className = "message-actions compact-actions actions25";
+  const groups25=[];
+  function addGroup(title,items){groups25.push(items)}
   addGroup(tr("Favoriten und Markierungen"), [
     [tr("Favorit und Farbe …"), "marker", () => MailFavorites.choose(ids), "favorite-action"],
     [tr("Nachverfolgung …"), "flag", () => Workflows.chooseFlag(ids)],
@@ -1624,7 +1617,7 @@ function messageMenu(m, ids) {
     ]))],
     [m.pinned ? tr("Anheften aufheben") : tr("Oben anheften"), "pin", () => mailAction("pin", !m.pinned, ids)],
   ]);
-  MailFavorites.tint(panel.querySelector(".favorite-action"), ids.length === 1 && m.starred ? m.favorite_color : null);
+
 
   const read = [];
   if(ids.length===2)read.push(["Zwei Mails vergleichen","mail",()=>Work19.reading([...ids])]);
@@ -1715,10 +1708,82 @@ function messageMenu(m, ids) {
     ...(ids.length === 1 ? [[tr("E-Mail als EML speichern …"), "download", () => MailDocuments.saveOriginal(m)]] : []),
     [tr("Auswahl exportieren …"), "download", () => Forms.exportMail(ids)],
   ]);
-  // Column order also determines keyboard navigation. Keep the existing buttons and handlers.
-  const [marks, reading, filing, planning, protection, output] = panel.children;
-  panel.append(marks, protection, filing, output, reading, planning);
-  modal(tr("Nachrichtenaktionen"), panel);
+
+  const names=["Lesen & öffnen","Markieren","Ablage & Regeln","Unterhaltung","Zeit & Aufgaben","Absender & Kontakt","Schutz & Spam","Speichern & Drucken"];
+  const defaults=["Verschieben …","Kategorie …","Zurückstellen …","Anhänge der Auswahl speichern"];
+  const choices=[...defaults,"Oben anheften","Favorit und Farbe …","Als ungelesen markieren","Nachverfolgung …","Schnellschritte …","Auswahl exportieren …","Als E-Mail-Anhang weiterleiten","Kategorien bearbeiten …","In eigenem Fenster öffnen","Unterhaltung öffnen","Druckansicht …","Als PDF speichern …","Private Notiz","Termin aus E-Mail erstellen","Aufgabe aus E-Mail erstellen"];
+  const key="quick25:"+state.root;
+  const byName=(item,labels)=>labels.some(t=>item[0]===tr(t)||item[0]===t);
+  const groups=names.map(()=>[]);
+  const single=["Auf Antwort warten …","In eigenem Fenster öffnen","Unterhaltung öffnen","Regeln für diese Mail testen","Unterhaltung aufklappen","Unterhaltung bereinigen …","Regel für diesen Absender …","Aufgabe aus E-Mail erstellen","Absender als Kontakt speichern","Original-Kopfzeilen anzeigen","Druckansicht …","Als PDF speichern …","Weitere Mails dieser Domain","Teams-Chat mit Absender"];
+  for(const [index,entries] of groups25.entries())for(const item of entries){
+    if(ids.length>1&&byName(item,single))continue;
+    let group=[1,0,2,4,6,7][index];
+    if(item[1]==="conversation"||byName(item,["Unterhaltung bereinigen …"]))group=3;
+    if(byName(item,["Private Notiz","Für später beiseitelegen"]))group=4;
+    if(byName(item,["Absender als Kontakt speichern","Weitere Mails dieser Domain","Ähnliche Nachrichten anzeigen","Teams-Chat mit Absender"])||item[0].includes("Teams-Chat"))group=5;
+    if(byName(item,["Dauerhaft offline speichern","Textkopie ohne Anhänge speichern …"])||index===4&&item[1]==="download")group=7;
+    if(byName(item,["Original-Kopfzeilen anzeigen"]))group=6;
+    groups[group].push(item);
+  }
+  const visible=groups.flat();
+  const node=(tag,cls="")=>{const x=document.createElement(tag);x.className=cls;return x};
+  const tools=node("div","toolrow"),find=node("input"),fast=node("div","quick25"),split=node("div","split25"),left=node("div","topics25"),right=node("div","choices25"),heading=node("h3"),rows=node("div");
+  let current=2,pins=defaults;
+  try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a)&&a.length===4&&a.every(x=>choices.includes(x)))pins=a}catch{}
+  const label=t=>t==="Kategorie …"?"Kategorie zuweisen …":t==="Kategorien bearbeiten …"?"Kategorien verwalten …":t==="Anhänge der Auswahl speichern"?"Anhänge speichern":t;
+  function make(item,quick=false){
+    const value=[...item];
+    if(quick||item[1]==="flag")value[0]=label(item[0]);
+    if(ids.length>1&&byName(item,["Verschieben …"]))value[0]=ids.length+" Mails verschieben …";
+    if(ids.length>1&&byName(item,["Anhänge der Auswahl speichern"]))value[0]="Anhänge der Auswahl speichern";
+    if(item[1]==="trash" && byName(item,["In den Papierkorb verschieben","Endgültig löschen"])){
+      value[2]=()=>confirmBox(value[0],ids.length+" Nachricht(en) · "+value[0]+"?",item[2],tr("Bestätigen"))
+    }
+    const b=menuItem(value);
+    if(item[3]==="favorite-action")MailFavorites.tint(b,ids.length===1&&m.starred?m.favorite_color:null);
+    return b
+  }
+  function drawFast(){
+    fast.replaceChildren();
+    for(const t of pins){
+      const item=visible.find(v=>byName(v,[t]));
+      if(item)fast.append(make(item,true));
+      else {const b=button(label(tr(t)),"",()=>{});b.disabled=true;b.title="Für diese Auswahl nicht verfügbar";fast.append(b)}
+    }
+  }
+  function configure(){
+    const body=node("div","s16"),inputs=pins.map((t,i)=>{
+      const l=node("label","field"),select=node("select");l.textContent="Platz "+(i+1);
+      for(const name of choices)select.add(new Option(label(tr(name)),name));select.value=t;l.append(select);body.append(l);return select
+    });
+    body.append(button("Standard wiederherstellen","undo",()=>inputs.forEach((v,i)=>v.value=defaults[i])));
+    modal("Schnellaktionen anpassen",body,()=>{const a=inputs.map(c=>c.value);if(new Set(a).size!==4)throw Error("Jede Aktion nur einmal auswählen.");localStorage.setItem(key,JSON.stringify(a));messageMenu(m,ids)})
+  }
+  find.type="search";find.placeholder="Aktion suchen …";find.ariaLabel="Aktion suchen";tools.append(find,button("Anpassen …","settings",configure));
+  function draw(){
+    const q=find.value.toLocaleLowerCase().trim();
+    const matches=q?visible.filter(i=>{let text=i[0];if(byName(i,["Original-Kopfzeilen anzeigen"]))text+=" Quelle Header";if(byName(i,["Druckansicht …"]))text+=" Drucken";if(byName(i,["In den Papierkorb verschieben"]))text+=" Löschen";if(byName(i,["Anhänge der Auswahl speichern"]))text+=" Anlagen Dateien";return q.split(/ +/).every(t=>text.toLocaleLowerCase().includes(t))}):groups[current];
+    heading.textContent=q?matches.length+" Treffer in allen Themen":names[current];
+    Array.from(left.children).forEach((b,i)=>b.setAttribute("aria-pressed",String(!q&&i===current)));
+    rows.replaceChildren(...matches.map(i=>make(i)));right.scrollTop=0;
+    if(!matches.length)rows.textContent="Keine passende Aktion."
+  }
+  for(const [i,name] of names.entries()){
+    const b=button(name,"",()=>{current=i;find.value="";draw()});b.disabled=!groups[i].length;
+    const count=node("small");count.textContent=groups[i].length;b.append(count);left.append(b)
+  }
+  find.oninput=draw;
+  panel.onkeydown=e=>{
+    if(e.key==="Escape"&&find.value){e.preventDefault();e.stopPropagation();find.value="";draw();find.focus()}
+    if(["ArrowDown","ArrowUp"].includes(e.key)&&!left.contains(e.target)){
+      const a=[...rows.querySelectorAll("button")],i=a.indexOf(e.target);e.preventDefault();a[i<0?0:(i+(e.key==="ArrowDown"?1:-1)+a.length)%a.length]?.focus()
+    }
+    if(e.target===find&&e.key==="Enter"){e.preventDefault();rows.querySelector("button")?.focus()}
+  };
+  right.append(heading,rows);split.append(left,right);panel.append(tools,fast,split);drawFast();draw();
+  modal(tr("Nachrichtenaktionen")+" · "+ids.length+" ausgewählt",panel);find.focus();
+
 }
 document.addEventListener("keydown", e => {
   if (e.defaultPrevented || MailComfort.shortcut(e) || ReaderTools.shortcut(e) || mode !== "main" || AppLock.locked || $("#dialog").open || e.isComposing) return;

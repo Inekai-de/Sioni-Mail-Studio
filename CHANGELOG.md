@@ -1,3 +1,12 @@
+# Sioni Mail Studio 2.5
+
+- Nachrichtenaktionen nach Themen durchsuchen, vier Schnellaktionen anpassen und bei Mehrfachauswahl passende Befehle verwenden.
+- GitHub-Updates mit Fortschritt, Pause und Fortsetzen. Download und Installation getrennt freigeben. Beide bleiben standardmäßig manuell.
+- Suchordner prüfen, Trefferzahl pro Bereich wählen, Tastenkürzel einrichten, Formatierungen vorab sehen und mögliche Newsletter lokal zuordnen.
+- Dateigruppen ändern, gleichnamige Anhänge finden und Namensmuster speichern. Eigene Warnwörter, Vorlagenanlagen und Prüfung persönlicher Serienanlagen.
+- Geschäftliche Termine auf Wunsch verkürzen, je Umfrageoption einen Ort festlegen und Microsoft-To-Do-Schritte mit Schreibrechten bearbeiten.
+- Offlineprüfung blockweise speichern und fehlende Nachrichten nach Konto prüfen.
+
 # Sioni Mail Studio 2.4
 
 - Suchgruppen im Posteingang einblenden, Treffer zusammenführen, Nachrichtentabs finden und Schnellfilter pro Ordner merken.

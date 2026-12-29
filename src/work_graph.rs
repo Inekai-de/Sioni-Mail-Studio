@@ -117,7 +117,7 @@ fn target(feature:&str,method:&str,path:&str)->Result<Url>{
         ("todo134","GET",["me","todo","lists"])=>true,
         ("todo134","GET"|"POST",["me","todo","lists",_,"tasks"])=>true,
         ("todo134","GET"|"PATCH",["me","todo","lists",_,"tasks",_,"checklistItems",_])=>true,
-        ("todo134","GET",["me","todo","lists",_,"tasks",_,"checklistItems"])=>true,
+        ("todo134","GET"|"POST",["me","todo","lists",_,"tasks",_,"checklistItems"])=>true,
         ("todo134","GET"|"PATCH"|"DELETE",["me","todo","lists",_,"tasks",_])=>true,
         ("notesRead133","GET",["me","onenote","pages"]|["me","onenote","pages",_,"content"])=>true,
         ("presence133","GET",["users",_]|["users",_,"presence"])=>true,
@@ -248,7 +248,7 @@ mod tests{
     fn explicit_resource_and_method_boundary()->Result<()>{
         for method in ["GET","DELETE","PATCH"]{target("todo134",method,"me/todo/lists/A/tasks/B")?;}
         target("todo134","GET","me/todo/lists/A/tasks/B/checklistItems")?;
-        for method in ["POST","PATCH","DELETE"]{assert!(target("todo134",method,"me/todo/lists/A/tasks/B/checklistItems").is_err());}
+        target("todo134","POST","me/todo/lists/A/tasks/B/checklistItems")?;for method in ["PATCH","DELETE"]{assert!(target("todo134",method,"me/todo/lists/A/tasks/B/checklistItems").is_err());}
         target("todo134","POST","me/todo/lists/A/tasks")?;
         assert!(target("todo134","DELETE","me/todo/lists/A").is_err());
         assert!(target("todo134","GET","me/messages").is_err());

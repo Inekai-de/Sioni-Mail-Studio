@@ -164,7 +164,25 @@ pub fn run(store: &Store, db: &mut Connection, a: &Value) -> Result<Value> {
  "undo"=>{let tx=db.transaction()?;let item=one(&tx,"SELECT l.* FROM ledger16 l JOIN messages m ON l.mid=m.id JOIN folders f ON f.id=l.source AND f.account_id IS m.account_id WHERE l.id=? AND restored=0 AND m.folder_id=target AND m.filing_revision=revision AND f.trash_root IS NULL",[id])?;
  store::action(&tx,n(&item,"mid"),"move",&item["source"])?;tx.execute("UPDATE ledger16 SET restored=1 WHERE id=?",[id])?;tx.commit()?;Ok(true.into())}
  "estimate22"=>crate::backup::estimate22(store,db),
- "gaps24"=>Ok(rows(db,"SELECT m.id,m.subject,m.body_state,coalesce(a.protocol,'local') protocol FROM messages m LEFT JOIN accounts a ON m.account_id=a.id WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.id",[a["ids"].to_string()])?.into()),
+ "scan25"=>{
+    let tx=db.transaction()?;
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS scan25(mid INTEGER PRIMARY KEY)")?;
+    if a["reset"]==true{tx.execute("DELETE FROM scan25",[])?;}
+    if let Some(ids)=a["ids"].as_array(){
+        ensure!(ids.len()<=100000 && ids.iter().all(|i|i.as_i64().is_some_and(|n|n>0)),"Prüfstand ungültig");
+        tx.execute("INSERT OR IGNORE INTO scan25 SELECT value FROM json_each(?)",[a["ids"].to_string()])?;
+    }
+    if a.get("data").is_some(){
+        let data=a["data"].to_string();ensure!(data.len()<256000,"Zu viele Einträge");
+        tx.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('work21_scan24_0',?)",[data])?;
+    }
+    let result=if a["load"]==true{rows(&tx,"SELECT mid id FROM scan25 JOIN messages m ON m.id=mid ORDER BY mid",[])?}else{vec![]};
+    tx.commit()?;Ok(result.into())
+ }
+ "versions25"=>Ok(rows(db,"SELECT a.id,a.message_id,a.filename,a.size,m.date,m.sender,m.subject FROM attachments a JOIN messages m ON m.id=a.message_id WHERE a.is_attachment=1 AND a.filename=(SELECT filename FROM attachments WHERE id=?) COLLATE NOCASE ORDER BY m.date DESC,a.id DESC LIMIT 101 OFFSET ?",params![n(a,"id"),n(a,"offset").max(0)])?.into()),
+ "newsSafe25"=>Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM messages m JOIN mail_screening s ON s.message=m.id JOIN folders f ON m.folder_id=f.id WHERE m.id=? AND f.kind='inbox' AND f.trash_root IS NULL AND s.complete=1 AND s.flags=0 AND s.server_mark=0 AND s.filed='' AND s.reviewed<=0)",[id],|r|r.get::<_,bool>(0))?.into()),
+ "news25"=>Ok(rows(db,"SELECT coalesce(m.account_id,0) owner,m.sender_key sender,count(*) amount,max(m.date) last,m.id id FROM mail_sender_keys m JOIN folders f ON m.folder_id=f.id WHERE f.kind='inbox' AND m.sender_key<>'' AND (m.sender_key GLOB 'news*@*' OR m.sender_key GLOB 'marketing@*' OR m.sender_key GLOB 'angebote@*' OR lower(m.subject) LIKE '%newsletter%' OR lower(m.subject) LIKE '%unsubscribe%') GROUP BY m.account_id,m.sender_key ORDER BY amount DESC,m.sender_key,m.account_id LIMIT 51 OFFSET ?",[n(a,"offset").max(0)])?.into()),
+ "gaps24"=>Ok(rows(db,"SELECT m.id,m.account_id,m.subject,m.body_state,coalesce(a.protocol,'local') protocol FROM messages m LEFT JOIN accounts a ON m.account_id=a.id WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.id",[a["ids"].to_string()])?.into()),
  "count22"|"read22"=>offline22(store,db,a),
  op if op.ends_with("21")=>next21::run(db,a),
  op if op.ends_with("18")||op.ends_with("19")=>extra18::run(db,a),
@@ -230,7 +248,7 @@ fn documents(store: &Store, db: &Connection, a: &Value) -> Result<Value> {
     ensure!(paths.len()<=256,"Zu viele Dateien.");
     Ok(paths.iter().map(|p|std::fs::metadata(p.as_str().unwrap_or("")).map(|m|m.len()).unwrap_or_default()).collect::<Vec<_>>().into())
  }
- "template24"|"copies24"=>{
+ "template24"|"copies24"|"replace25"=>{
     db.execute_batch("CREATE TABLE IF NOT EXISTS template_copies24(id TEXT PRIMARY KEY,template INTEGER NOT NULL REFERENCES message_templates(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes BLOB NOT NULL)")?;
     if s(a,"op")=="copies24"{
       return Ok(rows(db,"SELECT id AS copy24,name AS filename,length(bytes) AS size FROM template_copies24 WHERE template=? ORDER BY rowid",[id])?.into())
@@ -245,6 +263,24 @@ fn documents(store: &Store, db: &Connection, a: &Value) -> Result<Value> {
       total+=bytes.len();ensure!(total<=32*1024*1024,"Vorlagen dürfen bis zu 32 MiB enthalten.");
       ensure!(crate::attachment_guard::inspect(&name,&bytes)!=crate::attachment_guard::Verdict::Blocked,"Anlage gesperrt.");
       copies.push((name,bytes));
+    }
+    if s(a,"op")=="replace25"{
+        ensure!(copies.len()==1 && a["confirmed"]==true,"Änderung bestätigen.");
+        let tx=db.unchecked_transaction()?;
+        let old=s(a,"old");
+        let sum:i64=tx.query_row("SELECT coalesce(sum(length(bytes)),0) FROM template_copies24 WHERE template=? AND id<>?",params![id,old],|r|r.get(0))?;
+        ensure!(sum+total as i64<=32*1024*1024,"Vorlagen dürfen bis zu 32 MiB enthalten.");
+        let target=if !s(a,"backup").trim().is_empty(){
+            let mut item=one(&tx,"SELECT name,subject,body FROM message_templates WHERE id=?",[id])?;
+            item["name"]=a["backup"].clone();
+            let backup=crate::organizer::save(&tx,"message_templates",&item)?;
+            ensure!(backup!=id,"Neuen Namen wählen.");
+            tx.execute("INSERT INTO template_copies24 SELECT lower(hex(randomblob(16))),?,name,bytes FROM template_copies24 WHERE template=?",params![backup,id])?;
+            id
+        }else{id};
+        let (name,bytes)=copies.remove(0);
+        ensure!(tx.execute("UPDATE template_copies24 SET id=?,name=?,bytes=? WHERE template=? AND id=?",params![uuid::Uuid::new_v4().to_string(),name,bytes,target,old])?==1,"Anlage wurde inzwischen geändert.");
+        tx.commit()?;return Ok(true.into())
     }
     ensure!(n(&a["data"],"id")==0,"Nur neue Vorlagen.");
     let tx=db.unchecked_transaction()?;

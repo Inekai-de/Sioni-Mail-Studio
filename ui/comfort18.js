@@ -35,6 +35,9 @@ const Comfort18=(()=>{
     const issues=await api("gaps24",{ids:gaps});
     const search={repair24:gaps,search_active:true},stats=await call("offlineStatus",{search});
     const detail=box();detail.append(el("strong",stats.pending+" IMAP-Nachrichten nachladen"),el("small","Lokale Archive und beschädigte Vollkopien bleiben zur manuellen Prüfung unverändert."));
+    const totals=new Map();
+    for(const item of issues){const label=account(item.account_id)||"Lokale Ordner";totals.set(label,(totals.get(label)||0)+1)}
+    for(const [name,count] of totals)detail.append(el("p",name+" · "+count));
     for(const item of issues.slice(0,200))detail.append(el("p",item.protocol+" · "+item.subject+" · "+(item.body_state==="headers"?"Kopfzeile":"Kopie prüfen")));
     if(issues.length>200)detail.append(el("small","Erste 200 von "+issues.length));
     modal("Lücken prüfen",detail,stats.pending?async()=>{
@@ -47,7 +50,7 @@ const Comfort18=(()=>{
     const folders=picked.filter(([,c])=>c.checked).map(([f])=>f.id),days=+period.value;
     if(!folders.length)throw Error("Zuerst Ordner auswählen.");
     const key=JSON.stringify([folders,days]);
-    if(scan?.key!==key){scan={key,after:0,ok:0,bad:0,missing:0};gaps=[]}
+    if(scan?.key!==key){scan={key,after:0,ok:0,bad:0,missing:0};gaps=[];await api("scan25",{reset:true,data:null})}
     repair.hidden=true;
     paused=false;read.disabled=true;pause.disabled=false;
     try{
@@ -58,8 +61,12 @@ const Comfort18=(()=>{
         scan.after=result.after;
         report.textContent="Dateien · lesbar "+scan.ok+" · fehlend "+scan.missing+" · unlesbar "+scan.bad+" · ungeprüft "+Math.max(0,scan.total-scan.ok-scan.bad-scan.missing);
         gaps.push(...(result.ids24||[]));
-        if(result.done){scan=null;await api("save21",{key:"scan24",data:null});break}
-        if(!state.locked)await api("save21",{key:"scan24",data:{scan,folders,days,gaps:gaps.slice(-10000),day:new Date().toDateString()}});
+        if(result.done){
+          scan=null;
+          await api("scan25",{ids:result.ids24||[],data:gaps.length?{finished25:true,blocks25:true,folders,days}:null});
+          break
+        }
+        if(!state.locked)await api("scan25",{ids:result.ids24||[],data:{scan,folders,days,blocks25:true,day:new Date().toDateString()}});
         await new Promise(resolve=>setTimeout(resolve,12))
       }
     }finally{repair.hidden=!gaps.length;read.disabled=false;pause.disabled=true;read.querySelector(".txt").textContent=scan?"Prüfung fortsetzen":"Lesbarkeit prüfen"}
@@ -89,15 +96,21 @@ const Comfort18=(()=>{
     }status.textContent=stop?"Gestoppt":"Abruf beendet"}finally{start.disabled=false}
   });
   p.append(repair);
+  if(previous?.finished25){
+    gaps=(await api("scan25",{load:true})).map(x=>x.id);
+    repair.hidden=!gaps.length;report.textContent="Letzte Prüfung · "+gaps.length+" Lücken";
+    p.append(btn("Ergebnis verwerfen",async()=>{await api("scan25",{reset:true,data:null});gaps=[];repair.hidden=true;report.textContent=""}))
+  }
   if(previous?.scan){
-    const resume=btn("Gespeicherte Prüfung fortsetzen",()=>{
+    const resume=btn("Gespeicherte Prüfung fortsetzen",async()=>{
       if(previous.folders.some(id=>!picked.some(([f])=>f.id===id)))return notify("Ordner geändert. Bitte neu prüfen.");
       for(const [f,c] of picked)c.checked=previous.folders.includes(f.id);
-      period.value=String(previous.days);scan=previous.scan;gaps=previous.gaps;
+      period.value=String(previous.days);scan=previous.scan;gaps=previous.blocks25?(await api("scan25",{load:true})).map(x=>x.id):previous.gaps||[];
+      if(!previous.blocks25)await api("scan25",{reset:true,ids:gaps});
       if(previous.days&&previous.day!==new Date().toDateString()){scan=null;gaps=[];notify("Neuer Kalendertag · Zeitraum wird neu geprüft.")}
       resume.remove();read.click()
     });
-    p.append(resume,btn("Prüfstand verwerfen",async()=>{await api("save21",{key:"scan24",data:null});scan=null;gaps=[];resume.remove();notify("Prüfstand gelöscht.")}))
+    p.append(resume,btn("Prüfstand verwerfen",async()=>{await api("scan25",{reset:true,data:null});scan=null;gaps=[];resume.remove();notify("Prüfstand gelöscht.")}))
   }
   p.append(status,start,btn("Nach diesem Ordner stoppen",()=>stop=true));modal("Ordner offline verfügbar machen",p)
  }
@@ -179,6 +192,28 @@ const Comfort18=(()=>{
    });row.append(b);render.push(draw);draw()
   }modal("OneDrive-Freigaben",p)
  }
+ async function newsletters25(offset=0){
+  const p=box(),items=await api("news25",{offset});
+  p.append(el("small","Mögliche Newsletter im Posteingang nach Absender und Betreff. „Sonstige“ ist eine lokale Zuordnung. Abmelden öffnet nach Bestätigung die Anbieterseite."));
+  if(!items.length)p.append(el("p","Keine passenden Absender."));
+  for(const item of items.slice(0,50)){
+   const row=box();row.append(el("strong",item.sender+" · "+item.amount),el("small",(account(item.owner)||"Lokal")+" · "+item.last));
+   row.append(btn("Lokal zuordnen",()=>MailFocus.classification(item)),btn("Abmeldung prüfen",async()=>{
+    if(!await api("newsSafe25",{id:item.id}))return notify("Nicht sicher geprüft. Nur lokale Zuordnung verfügbar.");
+    const headers=await call("originalHeaders",{id:item.id});
+    const match=String(headers).replace(/\r?\n[ \t]+/g," ").match(/^List-Unsubscribe:.*?<((?:https:)[^>\s]+)>/im);
+    if(!match)return notify("Kein HTTPS-Abmeldelink in der letzten Nachricht.");
+    const u=new URL(match[1]),domain=item.sender.split("@").pop().toLowerCase();
+    if(u.protocol!=="https:"||u.username||u.password||u.port||!domain.includes(".")||!(u.hostname===domain||u.hostname.endsWith("."+domain)))return notify("Keine passende Anbieteradresse. Nur lokale Zuordnung verfügbar.");
+    confirmBox("Abmeldeseite öffnen?",item.sender+" · "+u.hostname+" · Der Anbieter erfährt von diesem Aufruf. Er kann die Abmeldung direkt auslösen.",async()=>{
+      if(await api("newsSafe25",{id:item.id}))await MailGuard.openLink(item.id,u.href,u.hostname,false,()=>!state.locked,item.owner)
+    },"Anbieterseite öffnen")
+   }));p.append(row)
+  }
+  if(offset)p.append(btn("Zurück",()=>newsletters25(offset-50)));
+  if(items.length>50)p.append(btn("Weitere Absender",()=>newsletters25(offset+50)));
+  modal("Newsletter verwalten",p)
+ }
  function menu(){
   const p=box(),pin=option(p,"Schnellfilter beim Ordnerwechsel behalten",localStorage.getItem(key("pin"))==="1");
   pin.onchange=()=>localStorage.setItem(key("pin"),String(+pin.checked));
@@ -192,7 +227,7 @@ const Comfort18=(()=>{
   p.append(el("strong","Bearbeiten und organisieren"));Work19.extras(p);p.append(el("strong","Dienste und Datenschutz"),btn("OneDrive-Freigaben",links),btn("Fastmail · Maskierte Adressen",masked),btn("Outlook-Regeldatei prüfen",rwz),btn("Datenschutz und Verschlüsselung",Work19.protection));
   const images=["conversation","user","search","briefcase","mail","settings","history","settings","drafts","clock","layout","calendar","archive","drive","shield","rules","lock"];
   p.querySelectorAll("button").forEach((b,i)=>b.insertAdjacentHTML("afterbegin",icon(images[i])));
-  modal("Postfachkomfort",p)
+  p.append(btn("Newsletter verwalten",()=>newsletters25()));modal("Postfachkomfort",p)
  }
  function folderKey(){return key("folder:"+state.account+":"+state.kind+":"+state.folder+":"+Number(!!state.localScope))}
  function remember24(){

@@ -537,16 +537,30 @@ const Mail14=(()=>{
    const range=select(box,"Relativer Zeitraum",{"":"Keine weitere Einschränkung",week:"Letzte Kalenderwoche",month:"Letzter Monat",year:"Dieses Jahr"},f.when14||"","when14");
    const answer=select(box,"Antwortstatus",{"":"Alle",yes:"Beantwortet",no:"Keine gesendete Antwort gefunden"},f.answer14||"","answer14");
    const folders=node("details");folders.append(node("summary",tr("Ordner gezielt ein- und ausschließen")),node("p",tr("Für mehrere Postfächer oben „Alle Konten“ wählen. Diese Auswahl schränkt den Suchbereich weiter ein.")));box.append(folders);
+   const summary25=folders.querySelector("summary");
    const deep=checked(folders,"Unterordner einbeziehen",f.deep14,"deep14");
    const choices=new Map();
    for(const id of f.in14||[])choices.set(id,"in");
    for(const id of f.out14||[])choices.set(id,"out");
+   const missing25=[...choices.keys()].filter(id=>!state.folders.some(x=>x.id===id));
+   function recount25(){
+     const vals=[...choices.values()];
+     summary25.textContent="Ordner auswählen · "+vals.filter(v=>v==="in").length+" einbezogen · "+vals.filter(v=>v==="out").length+" ausgeschlossen"+(missing25.some(id=>choices.get(id))?" · Quelle fehlt":"");
+   }
+   recount25();
+   if(missing25.length)folders.open=true;
    folders.ontoggle=()=>{
     if(!folders.open||folders.dataset.ready)return;folders.dataset.ready="1";
-    const list=node("div");list.className="v139-folders";folders.append(list);
+    const filter=node("input");filter.type="search";filter.placeholder=filter.ariaLabel="Ordner oder Konto suchen";
+    const list=node("div");list.className="v139-folders";folders.append(filter,list);
+    for(const id of missing25){
+      const choice=select(list,"Ordner fehlt · "+id,{"in":"Nicht verfügbar",out:"Nicht verfügbar","":"Aus Auswahl entfernen"},choices.get(id),"missing25-"+id);
+      choice.onchange=()=>{choices.set(id,choice.value);recount25()}
+    }
+    filter.oninput=()=>{for(const child of list.children)child.hidden=!child.textContent.toLowerCase().includes(filter.value.trim().toLowerCase())};
     for(const folder of state.folders){
      const choice=select(list,name(folder),{"":"Standard",in:"Einbeziehen",out:"Ausschließen"},choices.get(folder.id)||"","folder14-"+folder.id);
-     choice.onchange=()=>choices.set(folder.id,choice.value);
+     choice.onchange=()=>{choices.set(folder.id,choice.value);recount25()};
     }
    };
    const head=node("details");head.open=!!f.tree14;head.append(node("summary",tr("Verschachtelte Bedingungen")),node("small",tr("Für mehrere Kategorien pro Kategorie eine Bedingung anlegen.")));box.append(head);
@@ -571,6 +585,7 @@ const Mail14=(()=>{
    }
    const root=group(head,f.tree14||{});
    return filter=>{
+    if(missing25.some(id=>choices.get(id)))throw Error("Fehlende Ordner prüfen oder ausdrücklich entfernen.");
     const ids=k=>[...choices].filter(([,v])=>v===k).map(([id])=>id);
     Object.assign(filter,{tree14:root.collect(),when14:range.value,answer14:answer.value,in14:ids("in"),out14:ids("out"),deep14:deep.checked});
     for(const k of ["tree14","when14","answer14","in14","out14","deep14"])if(!filter[k]||filter[k]?.length===0)delete filter[k];
@@ -688,16 +703,32 @@ const Mail14=(()=>{
   const choices=cats().map(n=>[n,select(box,n,shortcutKeys,data().keys14?.[n]||"",uid())]);
   box.append(node("h3",tr("Schnellschritte")),node("small",tr("Taste in „Als Aktionskette bearbeiten“ festlegen.")));
   for(const step of steps)box.append(node("p",step.name+" · "+shortcutKeys[step.actions.key14||""]));
+  box.append(node("h3","Nachrichtenaktionen"));
+  const extras=["Archivieren","Verschieben","Zurückstellen","Nachrichtenaktionen"].map((n,i)=>select(box,n,shortcutKeys,data().actions25?.[i]||"",uid()));
+  const conflicts=node("small");box.append(conflicts);
+  const checkKeys=()=>{const keys=[...steps.map(s=>s.actions.key14),...choices.map(x=>x[1].value),...extras.map(x=>x.value)].filter(Boolean);
+   conflicts.textContent=new Set(keys).size===keys.length?"":"Tastenkürzel doppelt vergeben."};
+  box.addEventListener("change",checkKeys);
   modal(tr("Tastenkürzel"),box,async()=>{
-   const used=steps.map(s=>s.actions.key14).filter(Boolean);
+   const used=[...steps.map(s=>s.actions.key14),...extras.map(x=>x.value)].filter(Boolean);
    const keys=choices.map(([n,v])=>[n,v.value]).filter(([,v])=>v);
    if(new Set([...used,...keys.map(([,v])=>v)]).size!==used.length+keys.length)throw Error(tr("Jede Taste nur einmal vergeben."));
-   await change(d=>d.keys14=Object.fromEntries(keys));
+   await change(d=>{d.keys14=Object.fromEntries(keys);d.actions25=extras.map(x=>x.value)});
   });
  }
  document.addEventListener("keydown",event=>wrap(async e=>{
   if(mode!=="main"||state.page!=="mail"||AppLock.locked||$("#dialog").open||e.repeat||!e.ctrlKey||!e.shiftKey||e.altKey||!/^Digit\d$/.test(e.code)||e.target.closest("input,textarea,select,[contenteditable=true]"))return;
-  const ids=[...state.checked];if(!ids.length)return;
+  const action=data().actions25?.indexOf(e.code)??-1;
+  const ids=[...state.checked];if(action>=0&&!ids.length&&state.selected)ids.push(state.selected);
+  if(!ids.length)return;
+  if(action>=0){
+    const m=state.list.find(m=>m.id===ids[0]);if(!m||m.folder_kind==="outbox")return;
+    e.preventDefault();
+    if(action===0)return mailAction("archive",null,ids);
+    if(action===1)return Forms.move(ids);
+    if(action===2){if(["inbox","archive","custom"].includes(m.folder_kind))return MailTools.snooze(ids,m.wake);return notify("Zurückstellen ist in diesem Ordner nicht verfügbar.")}
+    return messageMenu(m,ids);
+  }
   e.preventDefault();const label=Object.keys(data().keys14||{}).find(k=>data().keys14[k]===e.code);
   if(label){await rpc("tag",{ids,add:[label],remove:[]});await refresh();return;}
   const step=(await call("quickSteps")).find(x=>x.actions.key14===e.code);

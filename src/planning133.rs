@@ -42,7 +42,7 @@ pub fn command(store:&Store,db:&Connection,a:&Value,c:&AtomicBool)->Result<Value
  match s(a,"op"){
  "mask18"|"rwz18"|"upload18"|"revoke18"|"linkStatus19"=>providers18::run(store,db,a,c),
  "todoRead17"=>req("todo134",&format!("me/todo/lists/{}/tasks/{}",segment(s(a,"list"))?,segment(s(a,"remote"))?)),
- "edit18"|"rooms18"|"step24"|"steps22"|"todoLists"|"todoTasks"|"away17"|"rules17"|"recovery17"=>provider17::command17(store,db,a,c),
+ "edit18"|"rooms18"|"step24"|"step25"|"steps22"|"todoLists"|"todoTasks"|"away17"|"rules17"|"recovery17"=>provider17::command17(store,db,a,c),
  "todoWrite"|"todoDelete"=>{
     let list=segment(s(a,"list"))?;
     let path=format!("me/todo/lists/{list}/tasks");

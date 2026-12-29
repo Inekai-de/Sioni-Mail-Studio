@@ -3,7 +3,7 @@
 ## Installation oder Update
 
 1. Lade das Setup und die SHA-256-Liste aus derselben Veröffentlichung herunter.
-2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.4_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
+2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.5_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
 3. Sichere ein vorhandenes Profil vollständig und schließe Sioni. Für ein Update verwende den bisherigen Installationsordner.
 4. Öffne nach der Installation zuerst ein Testprofil. Prüfe Posteingang, Kalender und Anhänge, bevor du mit produktiven Daten arbeitest.
 
@@ -39,3 +39,15 @@ Bei der Nachrichtenvorlage mit Anlagen werden lokale Kopien in der Profildatenba
 Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzliche Tage wählen. Einzelne Zeiten und Orte lassen sich anpassen. Für die Abstimmung mindestens zwei Zeiten mit gemeinsamem Ort wählen. Die Umfrage ersetzt die offene Eingabe. Bei eigenen synchronisierten CalDAV-Einzelterminen ohne Teilnehmer im Onlinemodus arbeiten. Netzwerkfehler können Teilerfolge verursachen. Vor erneutem Anlegen den Serverstand prüfen. Microsoft To Do erfordert Schreibrechte, damit du vorhandene Schritte abhaken oder wieder öffnen kannst.
 
 Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.
+
+## Hinweise zu 2.5
+
+Im Kontextmenü einer Mail direkt „Drucken“ oder „Quelle“ eingeben. Pfeiltasten wechseln den Treffer. Escape leert zuerst die Suche. Über „Anpassen“ die vier Plätze belegen.
+
+Unter Einstellungen → Updates den automatischen Download und den sofortigen Installationsstart einzeln wählen. Auch beim Sofortstart prüft Sioni das Paket. Offene Arbeiten zuerst abschließen. Unterbrochene Downloads lassen sich bei Unterstützung durch GitHub fortsetzen. Für die portable Ausgabe gibt es ein eigenes Updatepaket.
+
+Unter Postfachkomfort die Suchgruppen und mögliche Newsletter prüfen. Eine lokale Zuordnung meldet dich beim Anbieter nicht ab. Das Öffnen einer bestätigten Abmeldeseite kann die Abmeldung direkt auslösen.
+
+Bei den Anhängen eine Datei auswählen und „Weitere Versionen finden“ öffnen. Erst der Inhaltsvergleich liest die Dateien ein. Der Platzhalter {Firma} nutzt den ersten Teil der Absenderdomain. Persönliche Serienanlagen vor dem Erstellen der Entwürfe prüfen.
+
+Für Terminumfragen können die Vorschläge jetzt verschiedene Orte haben. Erweiterte To-Do-Funktionen brauchen ein verbundenes Microsoft-Konto und Schreibrechte. Die Offlineprüfung speichert ihre Treffer im Profil. Bei Änderungen an den Ordnern neu prüfen.

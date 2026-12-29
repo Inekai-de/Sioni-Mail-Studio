@@ -14,10 +14,14 @@ const WritingTools=(()=>{
     || t.trim()===tr("Weitergeleitete Nachricht");
   // Examine authored text only. Recognition is deliberately local and shared
   // with the direct reply editor, so the existing opt-out remains authoritative.
-  function mentionsAttachment(value){
+  function mentionsAttachment(value,custom){
     const text=String(value||"").replace(/^[ \t]*>.*$/gmu,"").split(/\r?\n(?:--[ \t]*\r?\n|>|On .{1,240} wrote:|Am .{1,240} schrieb |Weitergeleitete Nachricht)/i,1)[0]
       .replace(/\S+/gu,t=>/^(?:https?:\/\/|www\.)|@/iu.test(t)?" ":t)
       .replace(/\b(?:ohne|kein(?:e|en|em|er)?|without|no|sans|sin|sem|senza)\s+(?:einen?\s+|any\s+|an?\s+)?(?:Datei(?:en)?|Anhang|Anhänge|Anlage(?:n)?|attachment(?:s)?|allegat[aoie]|anex[oa]s?|adjunt[oa]s?|pièces? jointes?)(?!\p{L})/giu," ");
+    if(typeof state!=="undefined"){
+      const words=custom??localStorage.getItem("attachment25:"+state.root+":"+I18n.code)??"";
+      if(words.split(",").map(v=>fold(v.trim())).some(w=>w.length>=2&&fold(text).includes(w)))return true;
+    }
     return /(?:^|[^\p{L}\p{N}])(?:anbei|anhang|anhänge|angehängt(?:e[nrms]?)?|beigefügt(?:e[nrms]?)?|beiliegend(?:e[nrms]?)?|mitgeschickt|mitgesendet|im\s+anhang|(?:in der|als|siehe|in den)\s+anlage(?:n)?|(?:hänge|hängen|füge|fügen)\s+(?:ich|wir)\s+[^.!?\n]{1,85}\s+(?:an|bei)|(?:sende|schicke|übersende)(?:n)?\s+(?:ich|wir|dir|Ihnen|euch)\s+[^.!?\n]{0,55}?(?:Datei(?:en)?|PDF|Dokumente?|Unterlagen)|attached|attachments?|enclosed|adjunt[oa]s?|pièces? jointes?|ci-joint(?:e|es|s)?|allegat[oaie]|anex[oa]s?|anexad[oa]s?)(?![\p{L}\p{N}])/iu.test(text) ||
       /[\p{L}\p{N}_-]\.(?:docx?|xlsx?|pptx?|pdf|od[tsp]|zip|csv|rtf|txt|jpe?g|png)(?![\p{L}\p{N}])/iu.test(text);
   }
@@ -137,7 +141,7 @@ const WritingTools=(()=>{
     }
   }
   function reviewButton(editor,tools){
-    editor.spellcheck=true;
+    editor.spellcheck=state.prefs.writing_assist?.spell!==false;
     editor.lang=I18n.code;
     editor.addEventListener("beforeinput",e=>{
       if(!e.cancelable||e.isComposing||e.inputType!=="insertText"||!/^ $/.test(e.data))return;

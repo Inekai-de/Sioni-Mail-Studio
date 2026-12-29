@@ -32,6 +32,28 @@ pub(crate) fn run_batch(
             .context("Bitte prüfe die Adressen im Feld „An“.")?
             .into_iter().map(|m|json!({"email":m.email.to_string(),"name":m.name})).collect()));
     }
+    if s(a,"action")=="preview25"{
+        let folder=std::path::Path::new(s(a,"directory24")).canonicalize()?;
+        ensure!(folder.is_dir(),"Ordner prüfen.");
+        let letters=a["letters"].as_array().filter(|v|!v.is_empty()&&v.len()<=10000).context("Auswahl prüfen")?;
+        let mut counts=std::collections::HashMap::new();
+        for row in letters{*counts.entry(s(row,"file24").to_lowercase()).or_insert(0usize)+=1;}
+        let mut result=vec![];
+        for row in letters{
+            check(store,c)?;
+            let name=s(row,"file24");
+            let info=(||->Result<u64>{
+                ensure!(!name.is_empty() && name==mime::clean_name(name) && !name.contains(['/',':',char::from(92)]),"Ungültiger Dateiname");
+                ensure!(counts[&name.to_lowercase()]==1,"Doppelte Zuordnung");
+                let path=folder.join(name);
+                let meta=path.symlink_metadata().context("Datei fehlt")?;
+                ensure!(meta.is_file() && path.canonicalize()?.parent()==Some(&folder),"Keine reguläre Datei im Ordner");
+                Ok(meta.len())
+            })();
+            result.push(match info{Ok(bytes)=>json!({"bytes":bytes}),Err(e)=>json!({"error":e.to_string()})});
+        }
+        return Ok(result.into())
+    }
     let queue = match s(a,"action") {
         "draft" => false,
         "queue" if a["confirmed"] == true => true,

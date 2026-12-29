@@ -2649,3 +2649,20 @@ p.inspection-warnings { padding-left:10px; }
   .message-actions.compact-actions { columns: 3; }
   .compact-actions section:is(:nth-child(3), :nth-child(5)) { break-before: column; }
 }
+
+#dialog:has(.actions25){width:min(754px,96vw)}
+.message-actions.actions25{columns:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.actions25 .toolrow input{flex:1;min-width:100px}
+.actions25 .quick25{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.actions25 .quick25 button{justify-content:center;background:rgba(95,150,205,.12);border:1px solid rgba(115,150,190,.3)}
+.split25{display:grid;grid-template-columns:212px minmax(0,1fr);border-top:1px solid rgba(127,140,150,.36);padding:8px 0}
+.topics25{border-right:1px solid rgba(127,140,150,.36);padding-right:10px}
+.topics25 button,.choices25 .menu-item{display:flex;width:100%;text-align:left;justify-content:flex-start;min-height:32px}
+.topics25 small{margin-left:auto;opacity:.78}
+.topics25 button[aria-pressed=true]{background:rgba(84,153,220,.2);box-shadow:inset 3px 0 #4899dc;font-weight:600}
+.choices25{padding-left:12px;max-height:300px;overflow:auto}
+.choices25 h3{margin:2px 6px 6px;font-size:1em}
+.actions25 .choices25 button.menu-item{padding:5px 7px;min-height:31px}
+@media(max-width:640px){.split25{display:block}.topics25,.actions25 .quick25{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.topics25{border:0;padding:0 0 7px}.topics25 small{display:none}.choices25{padding:0}.topics25 button{height:auto;white-space:normal}}
+
+.mailrow.italic25{font-style:italic}

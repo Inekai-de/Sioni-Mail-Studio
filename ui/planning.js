@@ -903,14 +903,31 @@ const Todo134=(()=>{
    }
    if(local&&linked&&linked.account===auth.account){
      const result=el("div");
-     box.append(button("Schritte anzeigen und abhaken","tasks",async()=>{
+     const refresh25=button("Schritte anzeigen und abhaken","tasks",async()=>{
        result.textContent="Laden …";
        try{
          const steps=await pages("steps22",{list:linked.list,remote:linked.remote},()=>box.isConnected&&!state.locked);
          result.textContent=steps.value.length?"":"Keine Schritte";
+         const owner25=auth.account;
+         function edit25(step){
+           const row=el("div"),input=el("input"),reason=el("small");
+           input.maxLength=200;input.ariaLabel="Schritt";input.value=step?.displayName||"";
+           const save=button("Speichern","save",async()=>{
+             if(state.locked||!row.isConnected||owner25!==auth.account||!input.value.trim())return;
+             save.disabled=true;
+             try{
+               const saved=await api(auth,"step25",{list:linked.list,remote:linked.remote,confirmed:true,add:!step,step:step?.id,name:step?.displayName,checked:step?.isChecked,title:input.value.trim()});
+               if(saved.displayName!==input.value.trim())throw Error();
+               refresh25.click()
+             }catch(e){reason.textContent="Änderung nicht bestätigt. Schreibrechte und aktuellen Stand prüfen. "+(e.message||"");save.disabled=false}
+           });
+           row.append(input,save,button("Abbrechen","close",()=>row.remove()),reason);
+           result.prepend(row);input.focus()
+         }
+         result.append(button("Schritt hinzufügen","plus",()=>edit25()));
          for(const step of steps.value){
            const row=el("label"),c=el("input");row.className="check";c.type="checkbox";c.checked=step.isChecked;
-           row.append(c,step.displayName);result.append(row);
+           row.append(c,step.displayName);result.append(row,button("Umbenennen","edit",()=>edit25(step)));
            const owner=auth.account,task=linked.remote,list=linked.list;
            c.onchange=async()=>{
              c.disabled=true;
@@ -923,7 +940,7 @@ const Todo134=(()=>{
            }
          }
        }catch{result.textContent="Schritte nicht verfügbar"}
-     }),result)
+     });box.append(refresh25,result)
    }
    if(local&&linked)box.append(button("Verknüpfung lösen","delete",async()=>{await storeLink(null);await load()}));
    if(!select.value)throw Error(tr("Keine Aufgabenliste gefunden."));

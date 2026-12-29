@@ -908,6 +908,7 @@ pub fn run(store: Store, lock: ProfileLock) -> Result<()> {
                 if cmd.starts_with("appUpdate") && id!=main {
                     answer(json!({"error":"Öffne die Updates im Hauptfenster."}));return;
                 }
+                if cmd=="appUpdatePause" {crate::app_updates::pause25();answer(json!({"value":true}));return;}
                 if cmd=="appUpdateInstall" && (active.load(Ordering::Acquire) ||
                     backup_active.load(Ordering::Acquire) || views.values().any(|v|v.composer)) {
                     answer(json!({"error":"Schließe offene Entwürfe und warte, bis laufende Aufgaben beendet sind."}));return;

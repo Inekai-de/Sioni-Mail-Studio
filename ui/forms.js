@@ -1290,6 +1290,18 @@ const Forms = (() => {
                     ...(x.actions || []).filter(a => a.type === "forward").map(a => I18n.translate("Weiterleiten an") + " " + a.value),
                     x.unavailable ? "Zielordner prüfen" : ""].filter(Boolean).join(" · ")
                 : x.subject || ComposeTools.readTemplate(x.body).text || "";
+      async function manage25(){
+        const copies=await call("studio16",{op:"copies24",id:x.id}),p=document.createElement("div");p.className="work19";
+        if(!copies.length)p.textContent="Diese Vorlage enthält keine gespeicherten Anlagen.";
+        for(const old of copies)p.append(button("Ersetzen · "+old.filename+" · "+old.size+" B","attachment",async()=>{
+          const path=await pick("file","Anlage auswählen");if(!path)return;
+          const [size]=await call("studio16",{op:"sizes24",paths:[path]});
+          const backup=document.createElement("input");backup.placeholder=backup.ariaLabel="Optionaler Name für die Sicherung";backup.maxLength=80;
+          p.replaceChildren(old.filename+" ("+old.size+" B) → "+path.split(/[\\/]/).pop()+" ("+size+" B)",backup);
+          modal("Vorlagenanlage ersetzen",p,()=>call("studio16",{op:"replace25",id:x.id,old:old.copy24,files:[{path}],backup:backup.value.trim(),confirmed:true}),"Ersetzen")
+        }));
+        modal("Vorlagenanlagen",p)
+      }
       const act = t === "rules" ? () => rule(x) : () => item(t, x.id);
       const line = entry(
         box,
@@ -1297,7 +1309,7 @@ const Forms = (() => {
         [sub, x.dav_name].filter(Boolean).join(" · "),
         [
           [I18n.translate("Bearbeiten"), "edit", act],
-          ...(t==="message_templates" ? [[tr("Als OFT-Vorlage speichern …"),"download",()=>OutlookFiles.exportTemplate(x)]] : []),
+          ...(t==="message_templates" ? [["Anlagen verwalten …","attachment",manage25],[tr("Als OFT-Vorlage speichern …"),"download",()=>OutlookFiles.exportTemplate(x)]] : []),
           [
             I18n.translate("Löschen"),
             "trash",
@@ -2761,11 +2773,18 @@ const Forms = (() => {
           ) + check(I18n.translate("Empfänger meiner Antworten aus An und Cc automatisch in Kontakte aufnehmen"),
             "auto-reply-contacts", p.auto_reply_contacts !== false),
       );
+      const words25=document.createElement("input"),sample25=document.createElement("input"),tip25=document.createElement("small");
+      words25.placeholder=words25.ariaLabel="Eigene Anhangshinweise, mit Komma trennen";words25.maxLength=1024;
+      const key25="attachment25:"+state.root+":"+I18n.code;
+      words25.value=localStorage.getItem(key25)||"";
+      sample25.placeholder=sample25.ariaLabel="Beispieltext testen";
+      words25.oninput=sample25.oninput=()=>tip25.textContent=WritingTools.mentionsAttachment(sample25.value,words25.value)?"Hinweis bei fehlender Anlage":"Kein Hinweis";
+      sendGroup.append("Anhangswörter · "+I18n.code,words25,sample25,tip25);
       sendGroup.append(
         button(I18n.translate("Versandeinstellungen speichern"), "check", async () => {
           await setPref("compose_format", val("compose-format"));
           await setPref("undo_seconds", Number(val("undo-time")));
-          await setPref("attachment_reminder", checked("attachment-reminder"));
+          await setPref("attachment_reminder", checked("attachment-reminder"));localStorage.setItem(key25,words25.value);
           await setPref("auto_reply_contacts", checked("auto-reply-contacts"));
           notify(I18n.translate("Versandeinstellungen gespeichert."));
         }),

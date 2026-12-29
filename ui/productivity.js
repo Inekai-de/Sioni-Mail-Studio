@@ -364,9 +364,21 @@ const MailTools = (() => {
       try {await MailDocuments.composeSelection([...selected.values()]);}
       finally {compose.disabled=false;}
     });
-    async function versions24(){
+    async function find25(id,offset=0){
+      const files=await call("studio16",{op:"versions25",id,offset});
+      if(!view.isConnected||state.locked)return;
+      const p=el("div","work19"),batch=files.slice(0,100);
+      p.append(el("strong","",batch[0]?.filename||"Keine Treffer"));
+      if(batch.length>1)p.append(button("Inhalte dieser Seite vergleichen","search",()=>versions24(batch)));
+      for(const f of batch)p.append(button(f.date+" · "+f.sender+" · "+f.size+" B","mail",()=>call("window",{mode:"reader",seed:{id:f.message_id}})));
+      if(offset)p.append(button("Zurück","back",()=>find25(id,offset-100)));
+      if(files.length>100)p.append(button("Weiter","next",()=>find25(id,offset+100)));
+      modal("Weitere Versionen finden",p)
+    }
+    async function versions24(batch){
+      if(!Array.isArray(batch)&&selected.size===1)return find25([...selected.values()][0].id);
       const groups=new Map(),p=el("div","work19");
-      for(const f of selected.values()){const key=f.filename.toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
+      for(const f of Array.isArray(batch)?batch:selected.values()){const key=f.filename.toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
       for(const group of groups.values())if(group.length>1){
         const hashes=new Map();p.append(el("strong","",group[0].filename));
         for(const f of group){
@@ -382,23 +394,37 @@ const MailTools = (() => {
     function pattern24(){
       const p=el("div","work19"),list=el("div"),format=el("select"),files=[...selected.values()];
       format.ariaLabel="Namensmuster";["Datum – Absender – Originalname","Datum – Originalname","Absender – Originalname"].forEach((t,i)=>format.add(new Option(t,i)));
-      p.append(format,list,el("small","","Vorhandene Dateien bleiben erhalten. Bei Namenskonflikten wird eine Nummer ergänzt."));
-      const draw=()=>{list.replaceChildren();const used=new Set();for(const f of files){
+      const key="prefix25:"+state.root,patterns=JSON.parse(localStorage.getItem(key)||"[]"),custom=el("input");
+      custom.placeholder=custom.ariaLabel="Präfix vor Originalname";custom.maxLength=80;
+      for(const pattern of patterns)format.add(new Option(pattern+" – Originalname","p"+pattern));
+      format.add(new Option("Eigenes Muster …","new"));
+      const store=button("Muster speichern","save",()=>{
+        const v=custom.value.trim();if(!v)return;
+        localStorage.setItem(key,JSON.stringify([v,...patterns.filter(x=>x!==v)].slice(0,20)));pattern24()
+      });
+      const hint=el("small","","Platzhalter vor dem Originalnamen · {Jahr} {Monat} {Datum} {Absender} {Firma} {Betreff}");
+      custom.value="{Jahr}-{Monat} - {Firma}";
+      p.append(format,custom,hint,store,list,el("small","","Vorhandene Dateien bleiben erhalten. Bei Namenskonflikten wird eine Nummer ergänzt."));
+      const draw=()=>{custom.hidden=hint.hidden=store.hidden=format.value!=="new";list.replaceChildren();const used=new Set();for(const f of files){
         const date=String(f.date||"").slice(0,10);
-        f.prefix24=[format.value!=="2"?date:"",format.value!=="1"?f.sender:""].filter(Boolean).join(" - ").replace(/[^a-zA-Z0-9@._ -]/g,"_").slice(0,80);
+        const tokens={Jahr:date.slice(0,4),Monat:date.slice(5,7),Datum:date,Absender:f.sender,Firma:String(f.sender).split("@").pop().split(".")[0],Betreff:f.subject};
+        const prefix=(format.value==="new"?custom.value:format.value.slice(1)).replace(/[{](\w+)[}]/g,(m,k)=>Object.hasOwn(tokens,k)?tokens[k]||"":m);
+        f.prefix24=(format.value.length>1?prefix:[format.value!=="2"?date:"",format.value!=="1"?f.sender:""].filter(Boolean).join(" - ")).replace(/[^a-zA-Z0-9@._ -]/g,"_").trim().slice(0,80);
         const name=f.prefix24+" - "+f.filename;
         list.append(el("p","",name+(used.has(name.toLowerCase())?" · mehrfach":"")));used.add(name.toLowerCase())
       }};
-      format.onchange=draw;draw();
+      custom.oninput=format.onchange=draw;draw();
       modal("Namensmuster",p,()=>AttachmentPreview.saveFiles(files.map(f=>({...f,named24:true})),save),"Zielordner wählen")
     }
-    controls.append(count,inspect,dl,save,compose,button("Namensmuster","download",pattern24),button("Versionen anzeigen","search",versions24),button("Drucken","print",()=>Studio16.printing([...selected.values()])),button(tr("Auswahl aufheben"),"close",()=>{
+    const versionsButton=button("Versionen anzeigen","search",versions24);
+    controls.append(count,inspect,dl,save,compose,button("Namensmuster","download",pattern24),versionsButton,button("Drucken","print",()=>Studio16.printing([...selected.values()])),button(tr("Auswahl aufheben"),"close",()=>{
       selected.clear();if(review){review=false;wrap(()=>load())()}
       for (const box of rows.querySelectorAll(".attachment-check")) box.checked=false;
       updateSelection();
     }));
     function updateSelection() {
       controls.hidden = !selected.size;
+      versionsButton.ariaLabel=versionsButton.title=versionsButton.lastChild.textContent=selected.size===1?"Weitere Versionen finden":"Versionen anzeigen";
       count.textContent = tr("Ausgewählte Dateien: {count}",{count:selected.size.toLocaleString(I18n.locale)});
       const visible=loaded22;
       const hidden=[...selected.keys()].filter(id=>!visible.has(id)).length;

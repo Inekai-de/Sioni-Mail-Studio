@@ -285,19 +285,38 @@ const MailComfort = (() => {
     const labels=new Map(attachmentTypes());
     return value.split(",").map(k=>labels.get(k)||k).join(", ");
   }
-  function editTypes24(done){
+  async function editTypes24(done){
     const p=document.createElement("div"),name=document.createElement("input"),ext=document.createElement("input"),key="types24:"+state.root,all=custom24();
     p.className="work19";name.placeholder=name.ariaLabel="Gruppenname";name.maxLength=40;
     ext.placeholder=ext.ariaLabel="Dateiendungen, z. B. STL, 3MF, STEP";ext.maxLength=220;
-    for(const [id,title] of all)p.append(button("Entfernen · "+title,"delete",async()=>{
+    let old="";
+    const targets=document.createElement("div"),update=document.createElement("input"),label=document.createElement("label");
+    update.type="checkbox";update.checked=true;label.append(update," Betroffene Filter anpassen");
+    const prefs=await call("studio16",{op:"load21",key:"files22"})||{};
+    const searches=structuredClone(state.prefs.saved_searches||[]);
+    const files=[...(prefs.favorites||[]),prefs.last].filter(Boolean);
+    for(const [id,title] of all)p.append(button("Bearbeiten · "+title,"edit",()=>{
+      old=id;name.value=title;ext.value=id.slice(4).split("+").join(", ");
+      const affected=[...files.filter(f=>f.types?.includes(old)),...searches.filter(f=>String(f.filters?.attachment_type||"").split(",").includes(old))];
+      targets.textContent=affected.map(f=>f.name||"Letzte Ansicht").join(" · ");
+      if(affected.length)targets.prepend(label);
+      name.focus()
+    }),button("Entfernen · "+title,"delete",async()=>{
       localStorage.setItem(key,JSON.stringify(all.filter(v=>v[0]!==id)));formDone();await done()
     }));
-    p.append(name,ext);modal("Eigene Dateigruppen",p,async()=>{
+    p.append(targets,name,ext);modal("Eigene Dateigruppen",p,async()=>{
       const values=[...new Set(ext.value.toLowerCase().trim().split(/[,; ]+/).map(v=>v.replace(/^\./,"")))];
       const id="ext:"+values.sort().join("+");
       if(!name.value.trim()||values.length>16||values.some(v=>!(/^[a-z0-9]{1,12}$/).test(v)))throw Error("Name und bis zu 16 Dateiendungen angeben.");
-      if(all.length>=12||attachmentTypes().some(([k,t])=>k===id||t.toLowerCase()===name.value.trim().toLowerCase()))throw Error("Gruppe bereits vorhanden oder 12 Gruppen erreicht.");
-      localStorage.setItem(key,JSON.stringify([...all,[id,name.value.trim()]]));await done()
+      if((!old&&all.length>=12)||attachmentTypes().some(([k,t])=>k!==old&&(k===id||t.toLowerCase()===name.value.trim().toLowerCase())))throw Error("Gruppe bereits vorhanden oder 12 Gruppen erreicht.");
+      if(old&&old!==id&&update.checked){
+        const swap=v=>v===old?id:v;
+        for(const f of files)if(f.types)f.types=f.types.map(swap);
+        for(const f of searches)if(f.filters?.attachment_type)f.filters.attachment_type=f.filters.attachment_type.split(",").map(swap).join(",");
+        if(files.length)await call("studio16",{op:"save21",key:"files22",data:prefs});
+        if(searches.length){await call("setting",{key:"saved_searches",value:searches});state.prefs.saved_searches=searches}
+      }
+      localStorage.setItem(key,JSON.stringify([...all.filter(v=>v[0]!==old),[id,name.value.trim()]]));await done()
     })
   }
   function attachmentTypes() {

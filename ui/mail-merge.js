@@ -158,17 +158,33 @@ const MailMerge = (() => {
         await commit({sample17:true,token:crypto.randomUUID(),action:"queue",confirmed:true,letters:[{...v,to:sender.email,subject:"[Test] "+v.subject}],delay:Number(state.prefs.undo_seconds??10)});
     }));
     const individual=people.some(p=>Object.hasOwn(p.values||{},"dateiname"));
-    let directory24="";
+    let directory24="",checked25=false;
+    const report=element("div"),only=element("input"),label=element("label"),summary=element("strong");
+    only.type="checkbox";label.append(only," Nur Fehler");
+    let results=[];
+    function review25(){
+      const issues=people.map((person,i)=>[bad.has(i)?"Pflichtfeld fehlt":"",results[i]?.error].filter(Boolean).join(" · "));
+      const count=issues.filter(Boolean).length;
+      summary.textContent=people.length+" Personen · "+count+" fehlerhafte Zeilen";
+      report.replaceChildren();
+      people.forEach((v,i)=>{if(!only.checked||issues[i])report.append(element("p","","Zeile "+(v.line||i+1)+" · "+v.email+" · "+(v.values?.dateiname||"")+" "+(issues[i]||(results[i]?results[i].bytes+" B":""))))});
+      checked25=!count&&(!individual||results.length===people.length)
+    }
+    only.onchange=review25;review25();
     if(individual){
       send.disabled=true;send.checked=false;
       const folder=element("small");
       panel.append(button("Ordner für persönliche Anlagen wählen","folder",async()=>{
-        directory24=await pick("directory","Ordner der persönlichen Anlagen wählen")||"";folder.textContent=directory24
+        const chosen=await pick("directory","Ordner der persönlichen Anlagen wählen");if(!chosen)return;
+        directory24=chosen;folder.textContent=directory24;results=[];review25();
+        const data=await call("mailMerge",{action:"preview25",directory24,letters:people.map(p=>({file24:p.values?.dateiname||""}))});
+        if(directory24===chosen){results=data;review25()}
       }),folder,element("strong","","Spalte Dateiname · nur Einzelentwürfe"));
-      for(const person of people)panel.append(element("p","",person.email+" → "+(person.values?.dateiname||"Dateiname fehlt")))
     }
+    panel.append(summary,label,report);
     const token=crypto.randomUUID();
     modal(tr("Serienmail"),panel,async()=>{
+      if(!checked25)throw Error("Bitte erst alle Zuordnungen und Pflichtfelder prüfen.");
       const queue=send.checked;
       const dlg=$("#dialog"), blockCancel=e=>e.preventDefault();
       dlg.addEventListener("cancel",blockCancel);

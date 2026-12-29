@@ -90,8 +90,11 @@ fn make_poll(db:&Connection,a:&Value)->Result<(Value,Value)> {
             ensure!(start>Utc::now(),"Bitte einen künftigen Termin wählen.");
             ensure!(deadline==0 || deadline<start.timestamp(),"Die Frist muss vor dem ersten Termin liegen.");
             let end=start.checked_add_signed(Duration::minutes(minutes)).context("Ungültige Dauer.")?;
-            let label=format!("{} – {}",start.format("%d.%m.%Y %H:%M %:z"),end.format("%d.%m.%Y %H:%M %:z"));
-            json!({"start":start.to_utc(),"end":end.to_utc(),"label":label})
+            let mut label=format!("{} – {}",start.format("%d.%m.%Y %H:%M %:z"),end.format("%d.%m.%Y %H:%M %:z"));
+            let place=a["places25"].get(options.len()).and_then(Value::as_str).unwrap_or("").trim();
+            ensure!(place.chars().count()<=160 && !place.chars().any(char::is_control),"Ort prüfen.");
+            if !place.is_empty(){label.push_str(" · ");label.push_str(place);}
+            json!({"start":start.to_utc(),"end":end.to_utc(),"label":label,"location":place})
         } else {json!({"label":text})};
         ensure!(seen.insert(s(&option,"label").to_lowercase()),"Bitte unterschiedliche Optionen wählen.");
         options.push(option);

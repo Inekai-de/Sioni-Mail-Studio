@@ -21,12 +21,12 @@ struct History { github_v1:bool, trust:Value, #[serde(flatten)] editions:std::co
 #[derive(Serialize,Deserialize)]
 #[serde(default)]
 struct Preferences {
-    auto:bool,popup:bool,test:bool,last_attempt:Option<DateTime<Utc>>,last_ok:Option<DateTime<Utc>>,
+    download25:bool,install25:bool,auto:bool,popup:bool,test:bool,last_attempt:Option<DateTime<Utc>>,last_ok:Option<DateTime<Utc>>,
     skipped:Option<String>,release:Option<Release>,error:bool,last_error:Option<String>,
     invalid_package:Option<String>,
 }
 impl Default for Preferences {
-    fn default()->Self{Self{auto:false,popup:true,test:false,last_attempt:None,last_ok:None,skipped:None,release:None,error:false,last_error:None,invalid_package:None}}
+    fn default()->Self{Self{download25:false,install25:false,auto:false,popup:true,test:false,last_attempt:None,last_ok:None,skipped:None,release:None,error:false,last_error:None,invalid_package:None}}
 }
 const CACHE_ERROR: &str = "Das gespeicherte Update ist beschädigt. Lade es erneut herunter.";
 
@@ -124,7 +124,7 @@ impl Remote {
         Ok(Self{tls:Arc::new(native_tls::TlsConnector::new()?),proxy:setting("https_proxy","HTTPS_PROXY"),
             no_proxy:setting("no_proxy","NO_PROXY").unwrap_or_default()})
     }
-    fn request(&self,u:&url::Url,package:bool)->Result<ureq::Response>{
+    fn request(&self,u:&url::Url,package:bool,offset:u64)->Result<ureq::Response>{
         let mut agent=ureq::AgentBuilder::new().redirects(0).https_only(true)
             .timeout_connect(Duration::from_secs(12)).timeout_read(Duration::from_secs(30))
             .tls_connector(self.tls.clone());
@@ -134,26 +134,31 @@ impl Remote {
             }
         }
         let deadline=Duration::from_secs(if package {1800}else{30});
-        match agent.build().get(u.as_str()).timeout(deadline).set("Accept-Encoding","identity").call(){
+        let request=agent.build().get(u.as_str()).timeout(deadline).set("Accept-Encoding","identity");
+        let request=if offset>0{request.set("Range",&format!("bytes={offset}-"))}else{request};
+        match request.call(){
             Ok(r)=>Ok(r),
             Err(ureq::Error::Status(code,_))=>bail!("GitHub meldet HTTP {code}."),
             Err(ureq::Error::Transport(_))=>bail!("Die Verbindung zu GitHub ist fehlgeschlagen."),
         }
     }
     fn package(&self,kind:&str,v:&str)->Result<ureq::Response>{
-        let first=self.request(&url::Url::parse(&package_url(kind,v)?)?,true)?;
+        self.range25(kind,v,0)
+    }
+    fn range25(&self,kind:&str,v:&str,offset:u64)->Result<ureq::Response>{
+        let first=self.request(&url::Url::parse(&package_url(kind,v)?)?,true,offset)?;
         let final_response=match first.status() {
             301|302|303|307|308=>{
                 let u=asset_location(first.header("Location").context("GitHub-Downloadziel fehlt.")?)?;
-                self.request(&u,true)?
+                self.request(&u,true,offset)?
             }
             _=>first,
         };
-        ensure!(final_response.status()==200,"Der Download von GitHub wurde abgebrochen.");
+        ensure!(final_response.status()==200 || (offset>0 && final_response.status()==206),"Der Download von GitHub wurde abgebrochen.");
         Ok(final_response)
     }
     fn catalog(&self,previous:&Value)->Result<trust::Verified>{
-        let response=self.request(&url::Url::parse(CATALOG)?,false)?;
+        let response=self.request(&url::Url::parse(CATALOG)?,false,0)?;
         ensure!(response.status()==200,"Der GitHub-Katalog ist nicht verfügbar.");
         let mut bytes=Vec::new();
         response.into_reader().take((trust::META_LIMIT+1) as u64).read_to_end(&mut bytes)?;
@@ -249,14 +254,69 @@ fn copy_package(mut reader:impl Read,mut writer:impl Write,release:&Release,prog
             progress(json!({"activity":"appUpdate","current":bytes,"total":release.length}));last=Instant::now();
         }
     }
+    if bytes==release.length{progress(json!({"activity":"appUpdate","checking":true,"total":bytes,"current":bytes}));}
     if bytes != release.length || format!("{:x}",digest.finalize()) != release.sha256 {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "Die Prüfsumme des Updatepakets stimmt nicht."));
     }
     Ok(())
 }
+#[cfg(test)]
+#[test]
+fn interrupted25()->Result<()>{
+ let tmp=tempfile::tempdir()?;let root=tmp.path();
+ let data=b"abcdef";
+ let release=Release{version:"2.6".into(),build:1,notes:String::new(),length:6,sha256:format!("{:x}",Sha256::digest(data))};
+ let mut history=History::default();history.editions.insert("installer".into(),Preferences::default());
+ let part=partial25(root,&release);
+ assert!(save_download(root,"installer",&mut history,&release,&data[..3],&|_|{}).is_err());
+ assert_eq!(fs::read(&part)?,b"abc");assert!(!file(root,&release).exists());
+ assert!(save_download(root,"installer",&mut history,&release,fs::File::open(&part)?.chain(&b"bad"[..]),&|_|{}).is_err());
+ assert!(!part.exists()&&!file(root,&release).exists());
+ save_download(root,"installer",&mut history,&release,(&data[..3]).chain(&data[3..]),&|_|{})?;
+ assert_eq!(fs::read(file(root,&release))?,data);Ok(())
+}
+static PAUSE25:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+#[cfg(windows)]
+pub fn pause25(){PAUSE25.store(true,std::sync::atomic::Ordering::Release)}
+struct Reader25<R>(R);
+impl<R:Read> Read for Reader25<R>{
+    fn read(&mut self,buf:&mut [u8])->std::io::Result<usize>{
+        if PAUSE25.load(std::sync::atomic::Ordering::Acquire){return Err(std::io::Error::other("Download pausiert."))}
+        self.0.read(buf)
+    }
+}
+fn partial25(root:&Path,r:&Release)->PathBuf{file(root,r).with_extension("part")}
+fn download25(root:&Path,kind:&str,history:&mut History,r:&Release,remote:&Remote,progress:&dyn Fn(Value))->Result<()>{
+    PAUSE25.store(false,std::sync::atomic::Ordering::Release);
+    let part=partial25(root,r);
+    fs::create_dir_all(part.parent().context("Updateordner fehlt")?)?;
+    let offset=fs::symlink_metadata(&part).ok().filter(|m|m.is_file()&&m.len()<r.length).map(|m|m.len()).unwrap_or(0);
+    let response=if offset>0{remote.range25(kind,&r.version,offset).or_else(|_|remote.package(kind,&r.version))?}else{remote.package(kind,&r.version)?};
+    let prefix=if response.status()==206{
+        let expected=format!("bytes {}-{}/{}",offset,r.length-1,r.length);
+        if response.header("Content-Range")!=Some(expected.as_str()){
+            return save_download(root,kind,history,r,remote.package(kind,&r.version)?.into_reader(),progress)
+        }
+        let f=fs::File::open(&part)?;
+        ensure!(f.metadata()?.len()==offset,"Teilstand verändert. Bitte erneut laden.");
+        Some(f.take(offset))
+    }else{None};
+    match prefix{
+        Some(f)=>save_download(root,kind,history,r,f.chain(Reader25(response.into_reader())),progress),
+        None=>save_download(root,kind,history,r,Reader25(response.into_reader()),progress)
+    }
+}
 fn save_download(root:&Path,kind:&str,history:&mut History,release:&Release,reader:impl Read,progress:&dyn Fn(Value))->Result<()>{
     let destination=file(root,release);let dir=destination.parent().context("Zielordner fehlt.")?;fs::create_dir_all(dir)?;
-    let mut temp=tempfile::NamedTempFile::new_in(dir)?;copy_package(reader,&mut temp,release,progress)?;
+    let mut temp=tempfile::NamedTempFile::new_in(dir)?;let part=partial25(root,release);
+    if let Err(e)=copy_package(reader,&mut temp,release,progress){
+        let size=temp.as_file().metadata()?.len();
+        if size>0 && size<release.length {
+            temp.as_file().sync_all()?;temp.persist(part)?;
+        }else if size>=release.length{let _=fs::remove_file(part);}
+        return Err(e.into())
+    }
+    let _=fs::remove_file(part);
     temp.as_file().sync_all()?;temp.persist(destination)?;
     history.set_invalid_package(root,kind,None)
 }
@@ -284,6 +344,7 @@ fn verified_package(root: &Path, release: &Release, kind: &str, history: &mut Hi
 }
 fn install_verified(release: &Release, store: &Store, kind: &str, history: &mut History) -> Result<()> {
     let _package = verified_package(&store.root, release, kind, history)?;
+    ensure!(!store.access.status().locked && !store.db()?.query_row("SELECT EXISTS(SELECT 1 FROM scheduled_mail WHERE state='sending')",[],|row|row.get::<_,bool>(0))?,"Ein Versand läuft oder Sioni wurde gesperrt. Bitte später erneut versuchen.");
     #[cfg(windows)]
     {
         let language = crate::language::Language::saved(&store.db()?)?;
@@ -300,12 +361,12 @@ fn status(root:&Path,kind:&str,p:&Preferences)->Value{
     let skipped=key.is_some() && key==p.skipped;
     let invalid = key.is_some() && key == p.invalid_package;
     let ready=!invalid && release.is_some_and(|r|fs::metadata(file(root,r)).is_ok_and(|m|m.is_file() && m.len()==r.length));
-    json!({"enabled":true,"installed":env!("SIONI_DISPLAY_VERSION"),"build":BUILD,"kind":kind,"auto":p.auto,"popup":p.popup,"test":p.test,"last":p.last_ok,
+    json!({"enabled":true,"installed":env!("SIONI_DISPLAY_VERSION"),"build":BUILD,"kind":kind,"auto":p.auto,"popup":p.popup,"download25":p.download25,"install25":p.install25,"partial25":release.and_then(|r|fs::symlink_metadata(partial25(root,r)).ok().filter(|m|m.is_file()&&m.len()<r.length).map(|m|m.len())).unwrap_or(0),"test":p.test,"last":p.last_ok,
         "error":p.error,"errorDetail":p.last_error,"release":release,"key":key,"skipped":skipped,"downloaded":ready,"invalidDownload":invalid})
 }
 pub fn command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Result<Value>{
     if matches!(cmd,"appUpdateDownload"|"appUpdateInstall") {
-        ensure!(args["confirmed"] == true && args["automatic"] != true,
+        ensure!((args["confirmed"] == true && args["automatic"]!=true) || (args["automatic"] == true && args["key"].is_string()),
             "Bestätige die Aktion in den Update-Einstellungen.");
     }
     online_command(store, cmd, args, progress)
@@ -324,7 +385,7 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
     match cmd{
         "appUpdateStatus"=>return Ok(status(&store.root,kind,prefs)),
         "appUpdateOptions"=>{
-            for (key,target) in [("auto",&mut prefs.auto),("popup",&mut prefs.popup)] { if let Some(v)=args[key].as_bool(){*target=v;} }
+            for (key,target) in [("auto",&mut prefs.auto),("popup",&mut prefs.popup),("download25",&mut prefs.download25),("install25",&mut prefs.install25)] { if let Some(v)=args[key].as_bool(){*target=v;} }
             if let Some(test)=args["test"].as_bool(){if test!=prefs.test{prefs.test=test;prefs.last_ok=None;prefs.last_attempt=None;prefs.release=None;prefs.error=false;prefs.last_error=None;}}
         }
         "appUpdateSkip"=>{
@@ -334,6 +395,9 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
             }
         }
         "appUpdateCheck"|"appUpdateDownload"|"appUpdateInstall"=>{
+            if cmd!="appUpdateCheck" && args["automatic"]==true{
+                ensure!((if cmd=="appUpdateInstall"{prefs.install25}else{prefs.download25}) && prefs.skipped.as_deref()!=args["key"].as_str() && !prefs.test && !store.access.status().locked,"Automatischer Vorgang nicht freigegeben.");
+            }
             let now=Utc::now();
             if cmd=="appUpdateCheck" && args["automatic"]==true {
                 if !prefs.automatic_due(now){
@@ -341,12 +405,19 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
                 }
                 #[cfg(test)] {return Ok(status(&store.root,kind,prefs));}
             }
+            let previous25=prefs.release.clone();
             prefs.last_attempt=Some(now);
             history.save(&store.root)?;
             let remote=Remote::new();
             let checked=remote.as_ref().map_err(|e|anyhow::anyhow!("{e}")).and_then(|r|check(&mut history,kind,r));
             let prefs=history.editions.get_mut(kind).unwrap();prefs.error=checked.is_err();
             if checked.is_err(){prefs.release=None;}
+            else if let Some(old)=previous25 {
+                if prefs.release.as_ref().map(Release::key)!=Some(old.key()) && version(&old.version).is_some()
+                    && old.version.bytes().all(|v|v.is_ascii_digit()||v==b'.') && old.sha256.len()==64 && old.sha256.bytes().all(|v|v.is_ascii_hexdigit()) {
+                    let _=fs::remove_file(partial25(&store.root,&old));
+                }
+            }
             prefs.last_error = checked.as_ref().err().map(|err| err.to_string().chars().take(384).collect());
             history.save(&store.root)?;checked?;
             if cmd!="appUpdateCheck"{
@@ -354,8 +425,7 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
                 let offer=history.editions[kind].release.clone().context("Es steht kein Update bereit.")?;
                 ensure!(args["key"]==offer.key(),"Das angebotene Update hat sich geändert.");
                 if cmd=="appUpdateDownload" {
-                    let response=remote.package(kind,&offer.version)?;
-                    save_download(&store.root,kind,&mut history,&offer,response.into_reader(),progress)?;
+                    download25(&store.root,kind,&mut history,&offer,&remote,progress)?;
                 } else {
                     ensure!(!store.access.status().locked,"Die App ist gesperrt.");
                     install_verified(&offer,store,kind,&mut history)?;

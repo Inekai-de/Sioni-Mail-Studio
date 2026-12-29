@@ -1,14 +1,49 @@
 "use strict";
 const AppUpdates = {
+  busy:false,
+  progress(p){
+    const percent=Math.max(0,Math.min(100,p.current>=p.total?100:Math.min(99,Math.round(100*p.current/p.total))));
+    const mb=n=>(n/1e6).toLocaleString(I18n.locale,{maximumFractionDigits:1});
+    const text=p.checking?"Paket prüfen …":percent+" % · "+mb(p.current)+" von "+mb(p.total)+" MB";
+    const bar=document.getElementById("update25"),status=document.getElementById("update25status");
+    if(bar){bar.hidden=false;bar.value=percent;document.getElementById("pause25").hidden=!!p.checking;document.getElementById("pause25").disabled=false}
+    if(status)status.textContent=text;
+    if(!state.busy){state.info="Update · "+text;const s=document.querySelector("#status .status-detail");if(s)s.textContent=state.info}
+  },
+  async process(cmd,args){
+    if(this.busy)throw Error("Updateprüfung läuft bereits.");
+    const root=state.root;
+    const valid=()=>root===state.root&&!AppLock.locked&&!state.prefs.demo_mode&&navigator.onLine!==false&&!MailFocus.offline();
+    try{
+      this.busy=true;
+      let next=await call(cmd,args);
+      if(!valid()||next.error||next.skipped||!next.release||next.test)return next;
+      if(cmd==="appUpdateCheck"&&next.download25&&!next.downloaded){
+        next=await call("appUpdateDownload",{automatic:true,key:next.key});
+      }
+      if(next.downloaded&&next.install25&&valid()&&["appUpdateCheck","appUpdateDownload"].includes(cmd)){
+        try{
+          if(state.busy||document.querySelector("dialog[open],.compose-editor:focus"))throw Error("Bitte zuerst die laufende Arbeit abschließen.");
+          await call("appUpdateInstall",{automatic:true,key:next.key});
+          await DesktopOptions.requestClose({close_mode:"quit",explicit:true})
+        }catch(e){next.deferred=e.message;notify("Installation zurückgestellt · "+e.message)}
+      }
+      return next
+    }finally{
+      this.busy=false;
+      if(root===state.root&&String(state.info||"").startsWith("Update · ")){state.info=tr("Bereit");status()}
+      document.dispatchEvent(new Event("sioni-update-idle"))
+    }
+  },
   async startup() {
-    if (AppLock.locked || state.prefs.demo_mode || navigator.onLine===false) return;
+    if (AppLock.locked || state.prefs.demo_mode || navigator.onLine===false || MailFocus.offline()) return;
     const profile=state.root;
     try {
       const current=await call("appUpdateStatus",{});
       if(!current.auto || AppLock.locked || profile!==state.root) return;
-      const next=await call("appUpdateCheck",{automatic:true});
+      const next=await this.process("appUpdateCheck",{automatic:true});
       if(profile===state.root && !AppLock.locked && next.popup && next.release && !next.skipped && !next.error)
-        notify(tr("Update verfügbar")+" · "+next.release.version+" · "+tr("Einstellungen")+" → "+tr("Updates"));
+        notify((next.downloaded?"Update bereit":tr("Update verfügbar"))+" · "+next.release.version+" · "+tr("Einstellungen")+" → "+tr("Updates"));
     } catch { /* The settings page shows the last error. */ }
   },
   settings(parent,group) {
@@ -17,11 +52,13 @@ const AppUpdates = {
     const line=document.createElement("p");
     line.textContent="Sioni Mail Studio "+state.version+(state.portableLocation?" · Portable":" · Setup")+" · Windows x64";
     heading.append(line);
-    const area=group(parent,t("Updates"),t("Sioni prüft den signierten Katalog auf GitHub. Download und Installation bestätigst du einzeln."),"refresh");
+    const area=group(parent,t("Updates"),t("Sioni prüft den signierten Katalog auf GitHub. Download und Installation lassen sich getrennt einstellen. Testversionen benötigen immer eine manuelle Freigabe."),"refresh");
     const actions=document.createElement("div"),status=document.createElement("p");
     actions.className="toolrow";
     status.setAttribute("role","status");
-    area.append(status,actions);
+    const bar=document.createElement("progress");bar.id="update25";bar.max=100;bar.hidden=true;bar.style.width="100%";bar.ariaLabel="Update herunterladen";status.id="update25status";
+    const pause=button("Download pausieren","clock",()=>call("appUpdatePause",{}));pause.hidden=true;pause.id="pause25";
+    area.append(status,bar,pause,actions);
     let running=false;
     const controls=document.createElement("div");
     area.append(controls);
@@ -38,6 +75,11 @@ const AppUpdates = {
       actions.append(button(t("Jetzt prüfen"),"refresh",()=>run("appUpdateCheck")));
       option("Beim Start höchstens einmal täglich prüfen","auto",data.auto);
       if(data.auto)option("Auf neue Versionen hinweisen","popup",data.popup);
+      option("Verfügbare Updates automatisch herunterladen","download25",data.download25);
+      option("Nach der Prüfung sofort installieren und Sioni beenden","install25",data.install25);
+      const note=document.createElement("small");
+      note.textContent=(data.download25?"Automatisch laden":"Manuell herunterladen")+" · "+(data.install25?"Sofort installieren, sofern keine Entwürfe oder Arbeiten offen sind":"Später manuell installieren");
+      controls.append(note);
       option("Auch Testversionen anbieten","test",data.test);
       if(!data.release || data.error){
         if(data.last && !data.error)status.textContent+=" · "+t("Kein neueres Paket im Katalog");
@@ -51,11 +93,12 @@ const AppUpdates = {
       if(data.skipped){
         actions.append(button(t("Wieder anbieten"),"",()=>run("appUpdateSkip",{restore:true})));return;
       }
-      if(data.downloaded)actions.append(button(t("Jetzt installieren"),"download",async()=>{
+      if(data.downloaded)status.textContent=data.deferred?"Installation zurückgestellt · "+data.deferred:"Update bereit · "+release.version;
+      if(data.downloaded)actions.append(button(data.deferred?"Jetzt fortsetzen":t("Jetzt installieren"),"download",async()=>{
         if(!await Planning133.confirmText(t("Update installieren"),t("Erstelle vor dem Update eine vollständige Sicherung und schließe alle Entwürfe. Sioni wird für die Installation beendet."),t("Installieren")))return;
         await run("appUpdateInstall",{key,confirmed:true});
       }));
-      else actions.append(button(t("Update herunterladen"),"download",()=>run("appUpdateDownload",{key,confirmed:true})));
+      else actions.append(button(data.partial25?"Download fortsetzen · "+Math.floor(100*data.partial25/release.length)+" %":t("Update herunterladen"),"download",()=>run("appUpdateDownload",{key,confirmed:true})));
       actions.append(button(t("Diese Version überspringen"),"",()=>run("appUpdateSkip",{key})));
     }
     async function run(cmd,args={}){
@@ -64,17 +107,19 @@ const AppUpdates = {
       for(const field of area.querySelectorAll("input,button"))field.disabled=true;
       status.textContent=t(cmd==="appUpdateDownload"?"Update wird geladen …":cmd==="appUpdateInstall"?"Installation wird vorbereitet …":"Bitte warten …");
       try{
-        const data=await call(cmd,args);
+        if(AppUpdates.busy)await new Promise(r=>document.addEventListener("sioni-update-idle",r,{once:true}));
+        if(!area.isConnected&&cmd!=="appUpdateStatus")return;
+        const data=await AppUpdates.process(cmd,args||{});
         if(cmd==="appUpdateInstall"){await DesktopOptions.requestClose({close_mode:"quit",explicit:true});return;}
         render(data);
       }catch(e){
         try{render(await call("appUpdateStatus",{}))}catch{actions.replaceChildren(button(t("Erneut versuchen"),"refresh",()=>run("appUpdateStatus")))}
         status.textContent=e.message||String(e);
       }finally{
-        running=false;area.removeAttribute("aria-busy");
+        pause.hidden=bar.hidden=true;running=false;area.removeAttribute("aria-busy");
         for(const field of area.querySelectorAll("input,button"))field.disabled=false;
       }
     }
-    return run("appUpdateStatus");
+    return Promise.resolve().then(()=>run("appUpdateStatus"));
   }
 };

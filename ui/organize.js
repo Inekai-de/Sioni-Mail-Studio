@@ -192,12 +192,12 @@ const Organize = (() => {
     if(matched){
       row.dataset.styleRule=matched.name;
       row.style.setProperty("--org-color",matched.color);
-      row.classList.toggle("org-strong",matched.bold);
+      row.classList.toggle("org-strong",matched.bold);row.classList.toggle("italic25",!!matched.italic);
       row.title+=" · "+matched.name;
     }else{
       delete row.dataset.styleRule;
       row.style.removeProperty("--org-color");
-      row.classList.remove("org-strong");
+      row.classList.remove("org-strong","italic25");
     }
   }
   function styleEditor(index=-1) {
@@ -220,11 +220,25 @@ const Organize = (() => {
     fields.append(field(tr("Kategorie"),categories));form.category=categories;
     body.append(node("p","dialog-detail",tr("Alle gewählten Bedingungen müssen zutreffen. Die erste passende Regel bestimmt das Aussehen.")),fields);
     const toggles=node("div","fields2");body.append(toggles);
-    for(const [key,text] of [["unread","Ungelesen"],["attachment","Mit Anhang"],["starred","Markiert"],["favorite14","Mail-Favorit"],["bold","Fett"],["enabled","Aktiv"]]){
+    for(const [key,text] of [["unread","Ungelesen"],["attachment","Mit Anhang"],["starred","Markiert"],["favorite14","Mail-Favorit"],["bold","Fett"],["italic","Kursiv"],["enabled","Aktiv"]]){
       const option=check(tr(text),item[key]);
       form[key]=option.querySelector("input");form[key].name=key;
       toggles.append(option);
     }
+    const panel=node("div","s16"),sample=state.list?.find(m=>m.id===state.selected)||state.list?.[0]||{};
+    function preview25(){
+      const r=Object.fromEntries(Object.entries(form).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value.trim()]));
+      const list=[...rules()];list[index<0?list.length:index]=r;
+      panel.replaceChildren(node("strong","","Vorschau · "+(sample.subject||"Beispielmail")));
+      for(const [t,u] of [["Gelesen",false],["Ungelesen",true],["Ausgewählt",false]]){
+        const hit=list.find(x=>test(x,{...sample,unread:u,thread_unread:u}));
+        const row=node("div","",""+t+" · "+(hit?hit.name||"Neue Regel":"Standard"));
+        row.style.fontStyle=hit?.italic?"italic":"normal";row.style.fontWeight=hit?.bold||u?"bold":"normal";
+        if(hit)row.style.color=hit.color;if(t==="Ausgewählt")row.style.background="rgba(88,156,214,.22)";
+        panel.append(row)
+      }
+    }
+    body.append(panel);body.addEventListener("input",preview25);preview25();
     modal(tr("Bedingte Formatierung"),body,async()=>{
       const next=Object.fromEntries(Object.entries(form).map(([key,el])=>[key,el.type==="checkbox"?el.checked:el.value.trim()]));
       if(!next.name)throw Error(tr("Bitte einen Namen eingeben."));
