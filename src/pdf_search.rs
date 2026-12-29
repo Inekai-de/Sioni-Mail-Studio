@@ -140,6 +140,11 @@ fn single22(kind:&str,desk:bool)->String{
         "mail" => " AND (lower(rtrim(a.filename)) GLOB '*.eml' OR lower(rtrim(a.filename)) GLOB '*.msg')".into(),
         "audio" => " AND (lower(rtrim(a.filename)) GLOB '*.mp3' OR lower(rtrim(a.filename)) GLOB '*.flac' OR lower(rtrim(a.filename)) GLOB '*.wav' OR lower(rtrim(a.filename)) GLOB '*.m4a' OR lower(rtrim(a.filename)) GLOB '*.ogg' OR lower(rtrim(a.filename)) GLOB '*.opus')".into(),
         "video" => " AND (lower(rtrim(a.filename)) GLOB '*.mp4' OR lower(rtrim(a.filename)) GLOB '*.mkv' OR lower(rtrim(a.filename)) GLOB '*.mov' OR lower(rtrim(a.filename)) GLOB '*.avi' OR lower(rtrim(a.filename)) GLOB '*.webm')".into(),
+        group if group.starts_with("ext:") => {
+            let extensions:Vec<_>=group[4..].split('+').collect();
+            if extensions.len()>16 || extensions.iter().any(|e|e.is_empty() || e.len()>12 || !e.bytes().all(|b|b.is_ascii_alphanumeric())) {return " AND 0".into()}
+            format!(" AND ({})",extensions.iter().map(|e|format!("lower(rtrim(a.filename)) GLOB '*.{}'",e.to_ascii_lowercase())).collect::<Vec<_>>().join(" OR "))
+        }
         "ics" => " AND (lower(rtrim(a.filename)) GLOB '*.ics')".into(),
         "sheet" =>format!(" AND {SHEET15}"),
         "document" if desk=>format!(" AND sioni_attachment_type(a.filename,a.content_type)='document' AND NOT {SHEET15}"),
@@ -150,9 +155,10 @@ fn single22(kind:&str,desk:bool)->String{
     }
 }
 pub(crate) fn type_filter22(types:&str,desk:bool)->String{
+    if types.len()>4096{return " AND 0".into()}
     if !types.contains(','){return single22(types,desk)}
-    let parts:Vec<_>=types.split(',').filter(|v|!v.is_empty()).take(26).map(|k|single22(k,desk).trim_start_matches(" AND ").to_owned()).collect();
-    if parts.is_empty() || parts.len()>25 {return " AND 0".into()}
+    let parts:Vec<_>=types.split(',').filter(|v|!v.is_empty()).take(38).map(|k|single22(k,desk).trim_start_matches(" AND ").to_owned()).collect();
+    if parts.is_empty() || parts.len()>37 {return " AND 0".into()}
     format!(" AND ({})",parts.join(" OR "))
 }
 

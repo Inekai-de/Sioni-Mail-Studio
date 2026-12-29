@@ -631,6 +631,10 @@ pub fn save_item(store: &Store, kind: &str, v: &Value) -> Result<i64> {
         .as_ref()
         .map(|v| n(v, "source"))
         .unwrap_or(n(v, "dav_source"));
+    if v["follow24"]==true{
+        ensure!(kind=="events" && source>0 && id==0 && crate::ms_calendar::source(&db,source)?.is_none() && !crate::inbox_focus::offline(&db)? && !store::on(&v["offline_calendar"]),"Nur CalDAV im Onlinemodus.");
+        ensure!(!db.query_row("SELECT EXISTS(SELECT 1 FROM events e JOIN dav_links l ON l.kind='events' AND l.item=e.id JOIN dav_objects o ON o.id=l.object WHERE o.source=? AND e.start=? AND e.title=?)",params![source,s(v,"start"),s(v,"title")],|r|r.get::<_,bool>(0))?,"Termin schon vorhanden.");
+    }
     if source == 0 {
         return if kind == "events" {
             crate::calendar_moves::save_local(&db,v)

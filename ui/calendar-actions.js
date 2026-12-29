@@ -679,6 +679,39 @@ const Follow221=(()=>{
     return {start:stamp(t),end:x.end?stamp(end):""};
   }
   function picker(box,x,revision){
+    const override=new Map(),resources=new Map(),completed=new Set();
+    function current24(){
+      const field=k=>document.querySelector("#i-"+k);
+      return x.id?x:{...x,title:field("title")?.value||"",location:field("location")?.value||"",start:field("start")?.value||x.start,end:field("end")?.value||"",all_day:field("all_day")?.checked??x.all_day}
+    }
+    function entry24(data,date){
+      const base=move(data,date),change=override.get(date);
+      if(!change)return base;
+      if(change.place!==undefined)base.location=change.place;
+      if(change.time&&!data.all_day){
+        const at=new Date(date+"T"+change.time),duration=Date.parse(base.end||base.start)-Date.parse(base.start);
+        if(!Number.isFinite(+at)||clock(at)!==change.time)throw Error("Uhrzeit prüfen · "+date);
+        const stamp=d=>day(d)+"T"+clock(d);
+        base.start=stamp(at);if(base.end)base.end=stamp(new Date(+at+duration))
+      }
+      return base
+    }
+    async function check24(date,output){
+      try{
+        const data=current24(),v=entry24(data,date),a=new Date(v.start+(data.all_day?"T00:00":"")),b=new Date((v.end||v.start)+(data.all_day?"T00:00":""));
+        if(data.all_day)b.setDate(b.getDate()+1);
+        const until=new Date(b);until.setDate(until.getDate()+1);
+        const data24=await Planner.occurrences(day(a),day(until),true);
+        if(!output.isConnected||state.locked)return;
+        const names=new Set();
+        for(const row of data24.items){
+          if(row.busy===false)continue;
+          const [start,end]=TimeBuffers.bounds(row);
+          if(start<Math.max(+b,+a+60000)&&end>+a)names.add((CalendarBooks.all(true).find(book=>book.key===CalendarBooks.keyFor(row))?.name||"Kalender")+" · "+(row.allDay?"ganztägig":clock(new Date(row.begin))))
+        }
+        output.textContent=names.size?"Überschneidung · "+[...names].join(", "):data24.issues?.length?"Belegung unvollständig":"Keine Überschneidung";
+      }catch{output.textContent="Belegung nicht prüfbar."}
+    }
     const chosen=new Set(),base=sourceDay(x),month=noon(base);
     month.setDate(1);month.setMonth(month.getMonth()+1);
     const head=el("div"),title=el("strong"),grid=el("div"),summary=el("div"),note=el("div"),guests=el("input");
@@ -692,7 +725,18 @@ const Follow221=(()=>{
     info.className="dialog-detail";
     box.append(head,grid,info,summary,more,note);
     const submit=$("#dialog .submit");
+    const poll=button("Erst abstimmen …","calendar",()=>{
+      const data=current24();
+      if(data.all_day||chosen.size<2)return notify("Mindestens zwei Tage mit Uhrzeit wählen.");
+      const dates=[...chosen].sort().map(date=>entry24(data,date));
+      const places=[...new Set(dates.map(v=>v.location??data.location))];
+      if(places.length>1)return notify("Für eine gemeinsame Umfrage bitte denselben Ort wählen.");
+      const local=d=>day(d)+"T"+clock(d);
+      MailPolls.create(true,{title:data.title,location:places[0],minutes:Math.max(1,Math.round((Date.parse(data.end||data.start)-Date.parse(data.start))/60000)),dates:dates.map(v=>local(new Date(v.start))),guests:guests.checked?preview.map(g=>g.address):[]})
+    });
+    box.append(poll);
     function draw(){
+      poll.hidden=chosen.size<2||!!x.all_day;
       title.textContent=month.toLocaleDateString("de-DE",{month:"long",year:"numeric"});
       grid.replaceChildren();
       for(const d of ["Mo","Di","Mi","Do","Fr","Sa","So"])grid.append(el("small",d));
@@ -711,8 +755,16 @@ const Follow221=(()=>{
       }
       summary.replaceChildren();
       for(const date of [...chosen].sort()){
-        const tag=button(pretty(date)+" ×",null,()=>{chosen.delete(date);draw()});
-        tag.style.background="var(--selected,#203f62)";summary.append(tag);
+        const tag=button(pretty(date)+" ×",null,()=>{chosen.delete(date);override.delete(date);draw()});
+        const output=el("small","Belegung prüfen …"),line=el("div"),place=el("input"),time=el("input");
+        line.className="toolrow";line.style.width="100%";time.type="time";
+        const data=current24(),change=override.get(date)||{};
+        time.value=change.time||(!data.all_day?clock(new Date(data.start)):"");time.hidden=!!data.all_day;
+        place.value=change.place??data.location??"";place.placeholder="Ort";place.ariaLabel="Ort · "+date;time.ariaLabel="Uhrzeit · "+date;
+        time.onchange=()=>{change.time=time.value;override.set(date,change);check24(date,output)};
+        place.oninput=()=>{change.place=place.value;override.set(date,change)};
+        tag.style.background="var(--selected,#203f62)";line.append(tag,time,place,output);summary.append(line);
+        if(completed.has(date)){output.textContent="Übertragen";time.disabled=place.disabled=true}else check24(date,output);
       }
       more.hidden=!chosen.size;
       const total=chosen.size+(x.id?0:1);
@@ -721,7 +773,7 @@ const Follow221=(()=>{
     draw();
     let preview=[];
     guests.type="checkbox";
-    if(x.id)call("meetingDetails",{id:x.id}).then(result=>{
+    if(x.id&&!x.dav_source)call("meetingDetails",{id:x.id}).then(result=>{
       if(!box.isConnected||!$("#dialog").open)return;
       preview=(result.host?result.members:result.drafts221||[]).map(({address,optional})=>({address,optional}));
       if(preview.length){
@@ -731,14 +783,31 @@ const Follow221=(()=>{
         detail.style.overflowWrap="anywhere";note.append(label,detail);
       }
     }).catch(()=>{note.textContent=tr("Teilnehmer nicht verfügbar.")});
-    const key=x.local_calendar?"local:"+x.local_calendar:"main",audience=CalendarBooks.audience(key);
+    const key=x.local_calendar?"local:"+x.local_calendar:"main",audience=x.dav_source?[]:CalendarBooks.audience(key);
     if(audience.length)box.append(el("p",tr("Die neuen Termine sind im freigegebenen Kalender sichtbar.")));
     let committed=false;
     return async data=>{
       if(committed)return;
       if(!chosen.size)throw Error(tr("Bitte mindestens einen weiteren Tag wählen."));
-      if(data.dav_source||data.local_calendar!=x.local_calendar)throw Error(tr("Bitte nach dem Kalenderwechsel die Tage erneut auswählen."));
-      const dates221=[...chosen].sort().map(date=>move(data,date));
+      if(data.dav_source){
+        const source=state.davSources.find(s=>s.id===Number(data.dav_source));
+        if(!source||!data.dav_etag||source.ms_calendar||source.ms_editable===0||data.meeting_organizer||data.invitation_organizer||data.invite16||data.recurrence||data.ical_raw?.match(/^(ATTENDEE|ORGANIZER|RRULE)[;:]/mi)||MailFocus.offline())throw Error("Nur eigene beschreibbare CalDAV-Einzeltermine ohne Einladung im Onlinemodus.");
+        const failed=[];
+        for(const date of [...chosen].sort()){
+          if(completed.has(date))continue;
+          if(state.locked)throw Error("Kalender gesperrt.");
+          if(!resources.has(date))resources.set(date,crypto.randomUUID());
+          const v=entry24(data,date);
+          try{
+            await call("saveItem",{table:"events",data:{title:data.title,location:v.location??data.location,description:data.description||"",all_day:!!data.all_day,...v,dav_source:source.id,resource_token:resources.get(date),follow24:true,recurrence:"",reminder_minutes:data.reminder_minutes??null}});
+            completed.add(date)
+          }catch{failed.push(pretty(date))}
+        }
+        if(failed.length){draw();throw Error("Nicht bestätigt · "+failed.join(", ")+". Kalender prüfen. Erneut versuchen sendet nur offene Termine.")}
+        committed=true;await CalendarActions.refresh221();notify(completed.size+" Termine übertragen");return
+      }
+      if(data.local_calendar!=x.local_calendar)throw Error(tr("Bitte nach dem Kalenderwechsel die Tage erneut auswählen."));
+      const dates221=[...chosen].sort().map(date=>entry24(data,date));
       if(!x.id)dates221.unshift({start:data.start,end:data.end});
       const result=await call("calendarBatch",{revision,source221:x.id||0,draft221:x.id?null:data,dates221,guests221:guests.checked,preview221:preview,audience});
       committed=true;CalendarActions.remember(result);
@@ -758,7 +827,7 @@ const Follow221=(()=>{
   }
   function options(x,series){
     const list=[["","Einmaliger Termin"]];
-    if(!series&&!x.recurrence&&!x.room19&&!x.invite16&&!x.dav_source&&!x.review_followup&&!x.invitation_organizer)list.push(["follow221","An einem anderen Tag wiederholen …"]);
+    if(!series&&!x.recurrence&&!x.room19&&!x.invite16&&(!x.dav_source||state.davSources.some(s=>s.id===x.dav_source&&!s.ms_calendar&&s.ms_editable!==0))&&!x.review_followup&&!x.invitation_organizer)list.push(["follow221","An einem anderen Tag wiederholen …"]);
     list.push(["FREQ=DAILY","Täglich"],["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR","Werktags"],["FREQ=WEEKLY","Wöchentlich"],["FREQ=WEEKLY;INTERVAL=2","Alle zwei Wochen"],["FREQ=MONTHLY","Monatlich"],["FREQ=YEARLY","Jährlich"]);
     if(x.recurrence&&!list.some(([k])=>k===x.recurrence))list.push([x.recurrence,"Bestehende benutzerdefinierte Serie"]);
     list.push(["custom221","Benutzerdefiniert …"]);
@@ -775,7 +844,7 @@ const Follow221=(()=>{
       panel.replaceChildren();submit.textContent=label;save=custom=null;
       const remote=book?.value.startsWith("dav:");
       const follow=rule.querySelector('[value="follow221"]');
-      if(follow){follow.disabled=!!remote;if(remote&&rule.value==="follow221")rule.value=""}
+      if(follow){follow.disabled=!!remote&&(!x.id||!x.dav_source);if(follow.disabled&&rule.value==="follow221")rule.value=""}
       if(rule.disabled)return;
       if(rule.value==="follow221"){
         const base=x.id?x:{start:body.querySelector("#i-start").value,all_day:body.querySelector("#i-all_day").checked,local_calendar:book?.value.startsWith("local:")?Number(book.value.slice(6)):null};

@@ -116,6 +116,60 @@ const Work19=(()=>{
   p.append(btn("Auswahl prüfen",async()=>{const id=+f.value,n=+days.value,before=await api("textStats19",{id,days:n});if(+f.value!==id||+days.value!==n)return;selection={id,days:n,before};info.textContent=before.amount+" Texte · "+before.bytes+" Byte Inhalt. Originale bleiben erhalten.";remove.disabled=!before.amount}),info,remove);
   modal("Offline-Texte entfernen",p)
  }
+ function params24(s,offset,limit){
+   return {...s.filters,...Mail14.scopes(s.filters||{}),kind:s.folder_only?s.kind||"all":"all",folder:s.folder_only?s.folder_id||0:0,query:s.query||"",account:s.account_id||0,local_only:!!s.local_only,search_active:true,limit,offset,sort:"date",direction:"desc"}
+ }
+ function home24(head){
+   if(!FolderNav.mailboxInbox()||state.searchActive||state.tab==="spam")return;
+   const ids=saved("home24",[]);
+   if(!ids.length)return;
+   const area=box();area.style.cssText="max-height:24vh;overflow:auto;grid-column:1/-1";
+   for(const id of ids){
+     const search=state.prefs.saved_searches?.find(x=>x.id===id);if(!search)continue;
+     const group=el("details"),body=box(),summary=el("summary",search.name);
+     group.append(summary,body);area.append(group);
+     group.ontoggle=async()=>{
+       if(!group.open||state.locked)return;
+       try{
+         const r=await call("list",params24(search,0,10));
+         if(!group.isConnected||state.locked)return;
+         body.replaceChildren();
+         for(const m of (r.rows||r.items||r).slice(0,10))body.append(btn(m.sender+" · "+m.subject,()=>open(m.id)));
+         if(!body.children.length)body.textContent="Keine Treffer."
+       }catch(e){showError(e)}
+     }
+   }
+   if(area.children.length)head.append(area)
+ }
+ function usage24(id){return saved("sets",[]).filter(s=>s.items.some(v=>v.id===id)).map(s=>s.title).concat(saved("home24",[]).includes(id)?["Posteingang"]:[])}
+ function replace24(id,other){
+   const sets=saved("sets",[]);
+   for(const s of sets)s.items=s.items.map(v=>v.id===id?{id:other.id,name:other.name}:v).filter((v,i,a)=>!v.id||a.findIndex(x=>x.id===v.id)===i);
+   save("sets",sets);save("home24",[...new Set(saved("home24",[]).map(v=>v===id?other.id:v))])
+ }
+ async function merged24(out,searches){
+   const rows=box(),seen=new Map(),more=btn("Weitere Treffer",load);
+   const sources=searches.map(s=>({s,offset:0,done:false}));out.replaceChildren(rows,more);
+   async function load(){
+     more.disabled=true;
+     try{
+       for(const source of sources.filter(v=>!v.done)){
+         const r=await call("list",params24(source.s,source.offset,25));
+         if(!more.isConnected||state.locked)return;
+         const items=(r.rows||r.items||r).slice(0,25);source.offset+=items.length;source.done=items.length<25;
+         for(const m of items){
+           if(!seen.has(m.id))seen.set(m.id,{m,names:new Set()});
+           seen.get(m.id).names.add(source.s.name)
+         }
+       }
+       rows.replaceChildren();
+       for(const {m,names} of [...seen.values()].sort((a,b)=>Date.parse(b.m.date)-Date.parse(a.m.date)||b.m.id-a.m.id))
+         rows.append(btn([...names].join(" / ")+" · "+m.sender+" · "+m.subject,()=>open(m.id)));
+       if(!seen.size)rows.textContent="Keine Treffer.";more.hidden=sources.every(v=>v.done)
+     }finally{more.disabled=false}
+   }
+   await load()
+ }
  function groups(){
   const p=box(),savedSearch=state.prefs.saved_searches||[],sets=saved("sets",[]),pick=input(p,"Gespeicherte Kombination","select"),checks=[],out=box();
   pick.add(new Option("Eigene Auswahl",""));sets.forEach((s,i)=>pick.add(new Option(s.title,i)));
@@ -143,6 +197,9 @@ const Work19=(()=>{
   };
   const title=input(p,"Name der Kombination"),valid=()=>{if(unresolved)throw Error("Fehlende Suchen zuerst ersetzen.");if(!order.length||order.length>3)throw Error("Eine bis drei Suchen wählen.")};
   p.append(btn("Kombination speichern",()=>{valid();const t=title.value.trim();if(!t)throw Error("Name fehlt.");save("sets",[...sets.filter(v=>v.title!==t),{title:t,items:order.map(s=>({id:s.id,name:s.name}))}]);groups()}),btn("Kombination löschen",()=>{if(pick.value!==""){sets.splice(+pick.value,1);save("sets",sets);groups()}}));
+  p.append(btn("Im Posteingang anzeigen",()=>{valid();save("home24",order.map(s=>s.id));notify("Beim nächsten Öffnen des Posteingangs sichtbar.")}),
+    btn("Bereiche im Posteingang entfernen",()=>{save("home24",[]);notify("Bereiche entfernt.")}),
+    btn("Zusammenführen",async()=>{valid();await merged24(out,[...order])}));
   p.append(btn("Gruppen laden",async()=>{
    valid();out.replaceChildren();const seen=new Set();
    for(const s of [...order]){
@@ -223,6 +280,24 @@ const Work19=(()=>{
   const pair=ids.length===2,view=pair?[...ids]:tabs;
   if(ids.length===1){if(!tabs.includes(ids[0]))tabs.push(ids[0]);current=tabs.indexOf(ids[0])}
   const p=box(),bar=el("div","","tags19"),main=box();p.classList.add("reading19");p.append(bar,main);
+  if(!pair){
+    const find=input(box(),"Tab finden","search");find.placeholder="Tab finden · Betreff, Absender oder Konto";
+    find.ariaLabel=find.placeholder;const results=box();bar.before(find,results);
+    let meta;
+    find.oninput=async()=>{
+      const q=find.value.trim().toLowerCase();results.replaceChildren();if(!q)return;
+      try{
+        const items=await(meta??=api("restore21",{ids:[...tabs],meta24:true}));
+        if(!find.isConnected||state.locked||find.value.trim().toLowerCase()!==q)return;
+        for(const m of items){
+          const text=[m.subject,m.sender,state.accounts.find(a=>a.id===m.account_id)?.email].join(" · ");
+          if(view.includes(m.id)&&text.toLowerCase().includes(q))results.append(btn(text,()=>{at=view.indexOf(m.id);find.value="";results.replaceChildren();return draw()}))
+        }
+        if(!results.children.length)results.textContent="Keine Treffer."
+      }catch(e){showError(e)}
+    };
+    find.onkeydown=e=>{if(["Enter","Escape"].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==="Enter")results.querySelector("button")?.click();else{find.value="";results.replaceChildren();p.focus()}}}
+  }
   let at=pair?0:current,generation=0;const mobile=matchMedia("(max-width:750px)");
   async function draw(){
    const token=++generation;p.focus({preventScroll:true});bar.replaceChildren();main.replaceChildren();main.className=pair&&!mobile.matches?"pair19":"work19";
@@ -380,5 +455,5 @@ const Work19=(()=>{
   }
   modal("Datenschutz und Verschlüsselung",p)
  }
- return {draw201,scan201,protection,first,groups,extras,aside,reading,choices,remember:t=>save("last",Math.max(1,Math.round((t-Date.now()/1000)/60)))}
+ return {home24,usage24,replace24,draw201,scan201,protection,first,groups,extras,aside,reading,choices,remember:t=>save("last",Math.max(1,Math.round((t-Date.now()/1000)/60)))}
 })();

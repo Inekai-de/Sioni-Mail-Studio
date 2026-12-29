@@ -579,7 +579,7 @@ const Mail14=(()=>{
  }
  async function rules(id){
   const rows=await rpc(id?"test":"log",{id}),panel=node("div");
-  panel.append(node("p",tr(id?"Jede Regel wird einzeln am aktuellen Stand geprüft. Es wird nichts ausgeführt.":"Letzte 200 Ausführungen. Die Weiterleitung protokolliert den Auftrag, keine Zustellung.")));
+  panel.append(node("p",tr(id?"Lokale Regeln in Reihenfolge. Keine dauerhaften Änderungen, kein Versand. Serverregeln sind nicht enthalten.":"Letzte 200 Ausführungen. Die Weiterleitung protokolliert den Auftrag, keine Zustellung.")));
   if(!rows.length)panel.append(node("p",tr("Keine Einträge")));
   for(const r of rows){
    panel.append(node("h4",r.rule+" · "+(r.stamp||r.summary)),node("p",r.details?r.details.join(" · "):"#"+r.mid+" · "+r.summary));

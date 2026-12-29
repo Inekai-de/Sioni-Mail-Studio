@@ -164,6 +164,7 @@ pub fn run(store: &Store, db: &mut Connection, a: &Value) -> Result<Value> {
  "undo"=>{let tx=db.transaction()?;let item=one(&tx,"SELECT l.* FROM ledger16 l JOIN messages m ON l.mid=m.id JOIN folders f ON f.id=l.source AND f.account_id IS m.account_id WHERE l.id=? AND restored=0 AND m.folder_id=target AND m.filing_revision=revision AND f.trash_root IS NULL",[id])?;
  store::action(&tx,n(&item,"mid"),"move",&item["source"])?;tx.execute("UPDATE ledger16 SET restored=1 WHERE id=?",[id])?;tx.commit()?;Ok(true.into())}
  "estimate22"=>crate::backup::estimate22(store,db),
+ "gaps24"=>Ok(rows(db,"SELECT m.id,m.subject,m.body_state,coalesce(a.protocol,'local') protocol FROM messages m LEFT JOIN accounts a ON m.account_id=a.id WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.id",[a["ids"].to_string()])?.into()),
  "count22"|"read22"=>offline22(store,db,a),
  op if op.ends_with("21")=>next21::run(db,a),
  op if op.ends_with("18")||op.ends_with("19")=>extra18::run(db,a),
@@ -224,6 +225,35 @@ fn documents(store: &Store, db: &Connection, a: &Value) -> Result<Value> {
  }else{xml(&data)}
  }
  "files"=>Ok(rows(db,&format!("SELECT a.id,a.message_id,a.filename,a.size,m.sender,m.subject,m.date,m.account_id FROM attachments a JOIN messages m ON m.id=a.message_id JOIN folders f ON f.id=m.folder_id WHERE a.id>? AND {} AND a.is_attachment=1 AND a.size>=? AND (?3<0 OR coalesce(m.account_id,0)=?3) AND instr(lower(m.sender),lower(?4)) AND (?5='' OR substr(m.date,1,10)>=?5) AND (?6='' OR substr(m.date,1,10)<=?6) AND lower(a.filename) LIKE '%'||lower(?7) ORDER BY a.id LIMIT 200",crate::pdf_search::VISIBLE),params![id,n(a,"min"),n(a,"account"),s(a,"sender"),s(a,"from"),s(a,"to"),s(a,"ext")])?.into()),
+ "sizes24"=>{
+    let paths=a["paths"].as_array().context("Dateien fehlen")?;
+    ensure!(paths.len()<=256,"Zu viele Dateien.");
+    Ok(paths.iter().map(|p|std::fs::metadata(p.as_str().unwrap_or("")).map(|m|m.len()).unwrap_or_default()).collect::<Vec<_>>().into())
+ }
+ "template24"|"copies24"=>{
+    db.execute_batch("CREATE TABLE IF NOT EXISTS template_copies24(id TEXT PRIMARY KEY,template INTEGER NOT NULL REFERENCES message_templates(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes BLOB NOT NULL)")?;
+    if s(a,"op")=="copies24"{
+      return Ok(rows(db,"SELECT id AS copy24,name AS filename,length(bytes) AS size FROM template_copies24 WHERE template=? ORDER BY rowid",[id])?.into())
+    }
+    let mut copies=Vec::new();let mut total=0;
+    for file in a["files"].as_array().filter(|v|!v.is_empty()&&v.len()<=32).context("Bitte 1 bis 32 Anlagen auswählen.")?{
+      let (name,path)=if n(file,"id")>0{crate::mime::attach_path(store,db,n(file,"id"))?}else{
+        let path=std::path::PathBuf::from(s(file,"path"));
+        (crate::mime::clean_name(path.file_name().and_then(|v|v.to_str()).context("Dateiname fehlt")?),path)
+      };
+      let bytes=crate::attachment_guard::read_file(&path)?;
+      total+=bytes.len();ensure!(total<=32*1024*1024,"Vorlagen dürfen bis zu 32 MiB enthalten.");
+      ensure!(crate::attachment_guard::inspect(&name,&bytes)!=crate::attachment_guard::Verdict::Blocked,"Anlage gesperrt.");
+      copies.push((name,bytes));
+    }
+    ensure!(n(&a["data"],"id")==0,"Nur neue Vorlagen.");
+    let tx=db.unchecked_transaction()?;
+    let template=crate::organizer::save(&tx,"message_templates",&a["data"])?;
+    for (name,data) in copies{
+      tx.execute("INSERT INTO template_copies24 VALUES(?,?,?,?)",params![uuid::Uuid::new_v4().to_string(),template,name,data])?;
+    }
+    tx.commit()?;Ok(template.into())
+ }
  "hash"=>{let (_,path)=crate::mime::attach_path(store,db,id)?;
  let mut file=std::fs::File::open(path)?;let mut digest=Sha256::new();
  std::io::copy(&mut file,&mut digest)?;Ok(format!("{:x}",digest.finalize()).into())}
@@ -418,10 +448,12 @@ fn offline22(st:&Store,db:&Connection,a:&Value)->Result<Value>{
     let mut after=n(a,"after");
     let items=rows(db,&format!("SELECT m.id,m.raw_path FROM messages m WHERE m.id>?3 AND {scope} ORDER BY m.id LIMIT 24"),params![folders,days,after])?;
     let(mut ok,mut bad,mut missing)=(0,0,0);
+    let mut gaps=Vec::new();
     for m in &items{
         after=n(m,"id");
         let mut files=vec![(s(m,"raw_path").to_owned(),"raw")];
         for v in rows(db,"SELECT path FROM attachments WHERE message_id=? AND is_attachment=1",[after])?{files.push((s(&v,"path").to_owned(),"attachments"))}
+        let before=bad+missing;
         for (name,group) in files{
             if name.is_empty(){missing+=1;continue}
             let result=(||->Result<()>{
@@ -435,6 +467,7 @@ fn offline22(st:&Store,db:&Connection,a:&Value)->Result<Value>{
             })();
             match result{Ok(())=>ok+=1,Err(e) if e.downcast_ref::<std::io::Error>().is_some_and(|x|x.kind()==std::io::ErrorKind::NotFound)=>missing+=1,Err(_)=>bad+=1}
         }
+        if bad+missing>before {gaps.push(after)}
     }
-    Ok(json!({"ok":ok,"bad":bad,"missing":missing,"after":after,"done":items.len()<24}))
+    Ok(json!({"ids24":gaps,"ok":ok,"bad":bad,"missing":missing,"after":after,"done":items.len()<24}))
 }

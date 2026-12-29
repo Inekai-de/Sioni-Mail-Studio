@@ -186,6 +186,12 @@ pub(crate) fn build_with_messages(
             parts=parts.singlepart(file_part(name,bytes,ContentType::parse("image/png")?)?);
             continue;
         }
+        if let Some(copy)=f["copy24"].as_str(){
+            let (name,bytes):(String,Vec<u8>)=db.query_row("SELECT name,bytes FROM template_copies24 WHERE id=?",[copy],|r|Ok((r.get(0)?,r.get(1)?)))?;
+            ensure!(name==s(f,"filename") && crate::attachment_guard::inspect(&name,&bytes)!=crate::attachment_guard::Verdict::Blocked,"Vorlagenanlage prüfen.");
+            let typ=ContentType::parse(mime_guess::from_path(&name).first_or_octet_stream().as_ref())?;
+            parts=parts.singlepart(file_part(name,bytes,typ)?);continue;
+        }
         if let Some(id) = f["secure_message"].as_i64() {
             let (name, data) = crate::openpgp::attachment(store, db, id, n(f, "secure_part"))?;
             let typ = ContentType::parse(

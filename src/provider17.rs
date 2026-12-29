@@ -33,6 +33,14 @@ pub(super) fn command17(
     let get = |feature: &str, path: &str| req(feature, "GET", path, Value::Null);
     let op = s(a, "op");
     match op {
+        "step24"=>{
+            anyhow::ensure!(a["confirmed"]==true && a["checked"].is_boolean(),"Änderung bestätigen.");
+            let path=format!("me/todo/lists/{}/tasks/{}/checklistItems/{}",segment(s(a,"list"))?,segment(s(a,"remote"))?,segment(s(a,"step"))?);
+            let current=get("todo134",&path)?;
+            anyhow::ensure!(current["isChecked"].is_boolean() && current["isChecked"]!=a["checked"] && current["displayName"]==a["name"],"Schritt wurde geändert. Bitte neu laden.");
+            req("todo134","PATCH",&path,json!({"isChecked":a["checked"]}))?;
+            get("todo134",&path)
+        }
         "steps22" | "todoLists" | "todoTasks" => {
             let path = if op == "todoLists" {
                 "me/todo/lists".to_string()

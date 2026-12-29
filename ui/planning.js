@@ -903,12 +903,25 @@ const Todo134=(()=>{
    }
    if(local&&linked&&linked.account===auth.account){
      const result=el("div");
-     box.append(button("Schritte anzeigen · schreibgeschützt","tasks",async()=>{
+     box.append(button("Schritte anzeigen und abhaken","tasks",async()=>{
        result.textContent="Laden …";
        try{
          const steps=await pages("steps22",{list:linked.list,remote:linked.remote},()=>box.isConnected&&!state.locked);
          result.textContent=steps.value.length?"":"Keine Schritte";
-         for(const step of steps.value)result.append(el("p",(step.isChecked?"✓ ":"○ ")+step.displayName))
+         for(const step of steps.value){
+           const row=el("label"),c=el("input");row.className="check";c.type="checkbox";c.checked=step.isChecked;
+           row.append(c,step.displayName);result.append(row);
+           const owner=auth.account,task=linked.remote,list=linked.list;
+           c.onchange=async()=>{
+             c.disabled=true;
+             try{
+               if(state.locked||owner!==auth.account||!row.isConnected)throw Error();
+               const saved=await api(auth,"step24",{list,remote:task,step:step.id,checked:c.checked,name:step.displayName,confirmed:true});
+               if(saved.isChecked!==c.checked)throw Error();
+               step.isChecked=saved.isChecked;c.disabled=false
+             }catch{c.checked=step.isChecked;notify("Änderung nicht bestätigt. Schreibrechte prüfen und Schritte erneut laden.")}
+           }
+         }
        }catch{result.textContent="Schritte nicht verfügbar"}
      }),result)
    }

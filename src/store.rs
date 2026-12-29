@@ -601,8 +601,12 @@ fn list_source(a: &Value) -> (String, Vec<Sql>, &'static str, bool) {
     if !attachment_type.is_empty() {
         // Header-only messages can have a paperclip and a known size, but no
         // reliable file type. Never load a message or count an inline image here.
-        let sql=crate::pdf_search::type_filter22(attachment_type,false).replace("a.","part.");
+        let modes:Vec<_>=if on(&a["all_types24"]){attachment_type.split(',').collect()}else{vec![attachment_type]};
+        let modes=if modes.len()>37 || attachment_type.len()>4096 || modes.contains(&""){vec!["invalid"]}else{modes};
+        for mode in modes {
+        let sql=crate::pdf_search::type_filter22(mode,false).replace("a.","part.");
         add(&format!("? AND m.body_state='full' AND m.has_attachments<>0 AND EXISTS (SELECT 1 FROM attachments part WHERE part.message_id=m.id AND part.is_attachment=1{sql})"),1i64.into());
+        }
     }
     if !s(a,"list_id22").is_empty(){
         add("EXISTS(SELECT 1 FROM original_message_headers h WHERE h.message_id=m.id AND sioni_list22(substr(h.content,1,65536))=?)",s(a,"list_id22").to_ascii_lowercase().into());

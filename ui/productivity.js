@@ -150,6 +150,14 @@ const MailTools = (() => {
         notify(I18n.translate("Antworterinnerung gespeichert."));
       },
     );
+    const pending=who.picked.filter(v=>!v.done);
+    if(pending.length)panel.append(button("Bei offenen Personen nachfragen ("+pending.length+")","mail",async()=>{
+      const current=await call("people18",{id:m.id});
+      for(const v of pending){
+        if(state.locked||!current.picked.some(p=>p.email===v.email&&!p.done))continue;
+        await call("window",{mode:"compose",seed:{type:"new",account:m.account_id,to:v.email,subject:"Re: "+m.subject,text:"Hallo,\n\nich wollte kurz nachfragen, ob meine Nachricht vom "+String(m.date).slice(0,10)+" angekommen ist.\n"}})
+      }
+    }));
     if (m.watch_answered != null)
       panel.append(
         button(I18n.translate("Antworterinnerung entfernen"), "close", async () => {
@@ -356,7 +364,35 @@ const MailTools = (() => {
       try {await MailDocuments.composeSelection([...selected.values()]);}
       finally {compose.disabled=false;}
     });
-    controls.append(count,inspect,dl,save,compose,button("Drucken","print",()=>Studio16.printing([...selected.values()])),button(tr("Auswahl aufheben"),"close",()=>{
+    async function versions24(){
+      const groups=new Map(),p=el("div","work19");
+      for(const f of selected.values()){const key=f.filename.toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
+      for(const group of groups.values())if(group.length>1){
+        const hashes=new Map();p.append(el("strong","",group[0].filename));
+        for(const f of group){
+          if(!view.isConnected||state.locked)return;
+          const hash=await call("studio16",{op:"hash",id:f.id});
+          if(!hashes.has(hash))hashes.set(hash,hashes.size+1);
+          p.append(button("Inhalt "+hashes.get(hash)+" · "+f.date+" · "+f.size+" B · "+f.sender+" · "+f.subject,"mail",()=>call("window",{mode:"reader",seed:{id:f.message_id}})))
+        }
+      }
+      if(!p.children.length)return notify("Bitte mindestens zwei gleichnamige Dateien auswählen.");
+      if(view.isConnected&&!state.locked)modal("Versionen · gleiche Nummer bedeutet gleicher Inhalt",p)
+    }
+    function pattern24(){
+      const p=el("div","work19"),list=el("div"),format=el("select"),files=[...selected.values()];
+      format.ariaLabel="Namensmuster";["Datum – Absender – Originalname","Datum – Originalname","Absender – Originalname"].forEach((t,i)=>format.add(new Option(t,i)));
+      p.append(format,list,el("small","","Vorhandene Dateien bleiben erhalten. Bei Namenskonflikten wird eine Nummer ergänzt."));
+      const draw=()=>{list.replaceChildren();const used=new Set();for(const f of files){
+        const date=String(f.date||"").slice(0,10);
+        f.prefix24=[format.value!=="2"?date:"",format.value!=="1"?f.sender:""].filter(Boolean).join(" - ").replace(/[^a-zA-Z0-9@._ -]/g,"_").slice(0,80);
+        const name=f.prefix24+" - "+f.filename;
+        list.append(el("p","",name+(used.has(name.toLowerCase())?" · mehrfach":"")));used.add(name.toLowerCase())
+      }};
+      format.onchange=draw;draw();
+      modal("Namensmuster",p,()=>AttachmentPreview.saveFiles(files.map(f=>({...f,named24:true})),save),"Zielordner wählen")
+    }
+    controls.append(count,inspect,dl,save,compose,button("Namensmuster","download",pattern24),button("Versionen anzeigen","search",versions24),button("Drucken","print",()=>Studio16.printing([...selected.values()])),button(tr("Auswahl aufheben"),"close",()=>{
       selected.clear();if(review){review=false;wrap(()=>load())()}
       for (const box of rows.querySelectorAll(".attachment-check")) box.checked=false;
       updateSelection();
@@ -424,7 +460,10 @@ const MailTools = (() => {
       const p=el("div","work19"),grid=el("div"),checks=[];
       grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:4px";
       const field=(root,t,k,v)=>{const l=el("label",k==="checkbox"?"check":""),i=el("input");i.type=k;if(k==="checkbox"){i.checked=!!v;l.append(i,t)}else{i.value=v??"";l.append(t,i)}root.append(l);return i};
-      const current=snapshot();
+      const current=snapshot(),target=document.createElement("select");
+      target.ariaLabel="Gespeicherte Ansicht ändern";target.add(new Option("Neue Ansicht / als Kopie speichern",""));
+      prefs.favorites.forEach((v,i)=>target.add(new Option("Änderungen speichern · "+v.name,i)));
+      p.append(button("Eigene Dateigruppen","plus",()=>MailComfort.editTypes24(()=>navigate("attachments"))));
       for(const v of prefs.favorites)p.append(button(v.name,"star",()=>{apply(v);formDone();return load()}),button("Entfernen · "+v.name,"delete",async()=>{prefs.favorites=prefs.favorites.filter(x=>x!==v);await commit();options22()}));
       p.append(el("strong","","Dateitypen · mindestens einer passt"),grid);
       for(const o of [...type.options].slice(1))checks.push([o.value,field(grid,o.text,"checkbox",current.types.includes(o.value))]);
@@ -432,14 +471,16 @@ const MailTools = (() => {
       const a=field(p,"Von","date",range.a),b=field(p,"Bis einschließlich","date",range.b),min=field(p,"Mindestens KB","number",range.min),max=field(p,"Höchstens KB","number",range.max);
       min.min=max.min=0;min.step=max.step="any";
       const sticky=field(p,"Letzte Ansicht wiederherstellen","checkbox",prefs.enabled),name=field(p,"Als Favorit speichern (optional)","text","");name.maxLength=80;
+      if(prefs.favorites.length)p.append(target);
+      target.onchange=()=>{name.value=target.value?prefs.favorites[+target.value].name:""};
       modal("Filter und Ansichten",p,async()=>{
         if((a.value&&b.value&&a.value>b.value)||(min.value&&max.value&&+min.value>+max.value))throw Error("Grenzen prüfen.");
-        const label=name.value.trim();if(label&&prefs.favorites.some(v=>v.name===label))throw Error("Name bereits vergeben.");
+        const label=name.value.trim();if(target.value&&!label)throw Error("Name fehlt.");if(label&&prefs.favorites.some((v,i)=>v.name===label&&String(i)!==target.value))throw Error("Name bereits vergeben.");
         range={a:a.value,b:b.value,min:min.value,max:max.value};
         types=checks.filter(([,c])=>c.checked).map(([v])=>v);type.value=types.length===1?types[0]:"";
         if(range.a||range.b)days.value="0";if(range.min||range.max)sizes.value="";
         prefs.enabled=sticky.checked;if(!prefs.enabled)delete prefs.last;
-        if(label)prefs.favorites.push({...snapshot(),name:label});
+        if(target.value)prefs.favorites[+target.value]={...snapshot(),name:label};else if(label)prefs.favorites.push({...snapshot(),name:label});
         await commit();await load()
       },"Übernehmen")
     }

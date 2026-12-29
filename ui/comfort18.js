@@ -29,12 +29,26 @@ const Comfort18=(()=>{
     }if(!total)summary.textContent="Zuerst Ordner auswählen."
   }),summary);
   let scan=null,paused=false;
+  let gaps=[],previous=await api("load21",{key:"scan24"});
+  const repair=btn("Fehlende Dateien prüfen",async()=>{
+    if(!gaps.length)return notify("Keine Lücken aus der Prüfung.");
+    const issues=await api("gaps24",{ids:gaps});
+    const search={repair24:gaps,search_active:true},stats=await call("offlineStatus",{search});
+    const detail=box();detail.append(el("strong",stats.pending+" IMAP-Nachrichten nachladen"),el("small","Lokale Archive und beschädigte Vollkopien bleiben zur manuellen Prüfung unverändert."));
+    for(const item of issues.slice(0,200))detail.append(el("p",item.protocol+" · "+item.subject+" · "+(item.body_state==="headers"?"Kopfzeile":"Kopie prüfen")));
+    if(issues.length>200)detail.append(el("small","Erste 200 von "+issues.length));
+    modal("Lücken prüfen",detail,stats.pending?async()=>{
+      const result=await job("offlineFetch",{search,ticket:stats.ticket,confirmed:true},"IMAP-Lücken nachladen");
+      notify(result.count+" Nachrichten geladen. Bitte erneut prüfen.")
+    }:undefined,"Nachladen")
+  });repair.hidden=true;
   const report=el("p"),pause=btn("Pausieren",()=>{paused=true;pause.disabled=true});
   const read=btn("Lesbarkeit prüfen",async()=>{
     const folders=picked.filter(([,c])=>c.checked).map(([f])=>f.id),days=+period.value;
     if(!folders.length)throw Error("Zuerst Ordner auswählen.");
     const key=JSON.stringify([folders,days]);
-    if(scan?.key!==key)scan={key,after:0,ok:0,bad:0,missing:0};
+    if(scan?.key!==key){scan={key,after:0,ok:0,bad:0,missing:0};gaps=[]}
+    repair.hidden=true;
     paused=false;read.disabled=true;pause.disabled=false;
     try{
       scan.total=await api("count22",{folders,days});
@@ -43,10 +57,12 @@ const Comfort18=(()=>{
         for(const k of ["ok","bad","missing"])scan[k]+=result[k];
         scan.after=result.after;
         report.textContent="Dateien · lesbar "+scan.ok+" · fehlend "+scan.missing+" · unlesbar "+scan.bad+" · ungeprüft "+Math.max(0,scan.total-scan.ok-scan.bad-scan.missing);
-        if(result.done){scan=null;break}
+        gaps.push(...(result.ids24||[]));
+        if(result.done){scan=null;await api("save21",{key:"scan24",data:null});break}
+        if(!state.locked)await api("save21",{key:"scan24",data:{scan,folders,days,gaps:gaps.slice(-10000),day:new Date().toDateString()}});
         await new Promise(resolve=>setTimeout(resolve,12))
       }
-    }finally{read.disabled=false;pause.disabled=true;read.querySelector(".txt").textContent=scan?"Prüfung fortsetzen":"Lesbarkeit prüfen"}
+    }finally{repair.hidden=!gaps.length;read.disabled=false;pause.disabled=true;read.querySelector(".txt").textContent=scan?"Prüfung fortsetzen":"Lesbarkeit prüfen"}
   });pause.disabled=true;p.append(read,pause,report);
   const only=option(p,"Nur IMAP-Klartext vorladen · ohne Anhänge, bis 1 MiB pro Nachricht",false);
   p.append(el("small","Reine HTML-Mails, verschlüsselte Nachrichten und nicht eindeutig lesbare Teile werden übersprungen. Für Anhänge anschließend das Original laden."));
@@ -72,6 +88,17 @@ const Comfort18=(()=>{
       c.checked=false
     }status.textContent=stop?"Gestoppt":"Abruf beendet"}finally{start.disabled=false}
   });
+  p.append(repair);
+  if(previous?.scan){
+    const resume=btn("Gespeicherte Prüfung fortsetzen",()=>{
+      if(previous.folders.some(id=>!picked.some(([f])=>f.id===id)))return notify("Ordner geändert. Bitte neu prüfen.");
+      for(const [f,c] of picked)c.checked=previous.folders.includes(f.id);
+      period.value=String(previous.days);scan=previous.scan;gaps=previous.gaps;
+      if(previous.days&&previous.day!==new Date().toDateString()){scan=null;gaps=[];notify("Neuer Kalendertag · Zeitraum wird neu geprüft.")}
+      resume.remove();read.click()
+    });
+    p.append(resume,btn("Prüfstand verwerfen",async()=>{await api("save21",{key:"scan24",data:null});scan=null;gaps=[];resume.remove();notify("Prüfstand gelöscht.")}))
+  }
   p.append(status,start,btn("Nach diesem Ordner stoppen",()=>stop=true));modal("Ordner offline verfügbar machen",p)
  }
  async function rwz(){
@@ -115,7 +142,7 @@ const Comfort18=(()=>{
   p.append(el("p",f.filename+" · Bis 64 MiB. Nach Bestätigung wird eine separate Kopie in OneDrive gespeichert. Jeder in der Organisation mit dem Link kann sie lesen. Ablauf in Tagen (1–30)."),days);
   modal("Anhang als Link",p,async()=>{
    const auth=await WorkGraph.args("files");if(!auth)return false;
-   if(!await Planning133.confirmText("Datei hochladen",f.filename+" · "+account(auth.account)+" · Organisation · "+days.value+" Tage","Hochladen und freigeben"))return false;
+   if(!await Planning133.confirmText("Datei hochladen",f.filename+" · "+account(auth.account)+" · Nur für die Organisation. Externe Empfänger können den Link möglicherweise nicht öffnen. · "+days.value+" Tage","Hochladen und freigeben"))return false;
    const r=await call("planning133",{...auth,op:"upload18",confirmed:true,path:f.path,days:+days.value});
    const key18=key("links"),list=JSON.parse(localStorage.getItem(key18)||"[]");
    list.push({...auth,item:r.item,permission:r.permission,name:f.filename,expires:r.expires});localStorage.setItem(key18,JSON.stringify(list));
@@ -155,6 +182,11 @@ const Comfort18=(()=>{
  function menu(){
   const p=box(),pin=option(p,"Schnellfilter beim Ordnerwechsel behalten",localStorage.getItem(key("pin"))==="1");
   pin.onchange=()=>localStorage.setItem(key("pin"),String(+pin.checked));
+  const by=option(p,"Schnellfilter je Ordner merken",localStorage.getItem(key("byFolder"))==="1");
+  by.onchange=()=>{localStorage.setItem(key("byFolder"),String(+by.checked));pin.disabled=by.checked};pin.disabled=by.checked;
+  const limit=document.createElement("input"),label=document.createElement("label");limit.type="number";limit.min=0;limit.max=64;limit.value=localStorage.getItem("limit24:"+state.root)??10;
+  label.textContent="Link ab MiB vorschlagen (0 = aus)";label.append(limit);p.append(label);
+  limit.onchange=()=>{if(limit.checkValidity()&&limit.value)localStorage.setItem("limit24:"+state.root,limit.value)};
   p.classList.add("comfort20");
   p.append(el("strong","Posteingang und Suche"),btn("Ausgeblendete Antwortzweige",()=>branches()),btn("Ungeprüfte Absender",Work19.first),btn("Suchgruppen",Work19.groups),btn("Ordner offline verfügbar machen",travel));
   p.append(el("strong","Bearbeiten und organisieren"));Work19.extras(p);p.append(el("strong","Dienste und Datenschutz"),btn("OneDrive-Freigaben",links),btn("Fastmail · Maskierte Adressen",masked),btn("Outlook-Regeldatei prüfen",rwz),btn("Datenschutz und Verschlüsselung",Work19.protection));
@@ -162,9 +194,15 @@ const Comfort18=(()=>{
   p.querySelectorAll("button").forEach((b,i)=>b.insertAdjacentHTML("afterbegin",icon(images[i])));
   modal("Postfachkomfort",p)
  }
+ function folderKey(){return key("folder:"+state.account+":"+state.kind+":"+state.folder+":"+Number(!!state.localScope))}
+ function remember24(){
+  if(!state.searchActive && !state.category && !state.filters.favorite_label && state.tab!=="spam" && localStorage.getItem(key("byFolder"))==="1")
+   localStorage.setItem(folderKey(),JSON.stringify({tab:["starred","unread"].includes(state.tab)?state.tab:"",filters:Object.fromEntries(["attachments","unread","starred"].filter(k=>state.filters[k]).map(k=>[k,true]))}))
+ }
  function keep(tab,label){
+  if(localStorage.getItem(key("byFolder"))==="1")return tab||label||state.category?{}:JSON.parse(localStorage.getItem(folderKey())||"{}");
   if(tab||label||state.tab==="spam"||localStorage.getItem(key("pin"))!=="1")return {};
   return {tab:["starred","unread"].includes(state.tab)?state.tab:"",filters:Object.fromEntries(["attachments","unread","starred"].filter(k=>state.filters[k]).map(k=>[k,true]))}
  }
- return {menu,share,branches,keep,hidden:()=>active||localStorage.getItem(key("branches"))==="1"}
+ return {remember24,menu,share,branches,keep,hidden:()=>active||localStorage.getItem(key("branches"))==="1"}
 })();

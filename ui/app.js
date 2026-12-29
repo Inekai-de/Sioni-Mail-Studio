@@ -850,6 +850,7 @@ function mailListBack() {
 for (const media of [folderDrawer, singleMailPane, dayDrawer])
   media.addEventListener("change", () => { closeMailLayer(); mailListBack(); });
 function mail() {
+  if(state.page==="mail")Comfort18.remember24();
   MailDrag.clear();
   FolderNav.rememberScroll();
   MailComfort.renderChips();
@@ -872,6 +873,7 @@ function mail() {
   if (visible && !state.selected) firstMailPending = true;
   $(".mail-grid").classList.toggle("no-pane", !visible);
   if (visible) MailSplitters.readerWidth($(".mail-grid"));
+  Work19.home24($(".listhead"));
   const head = $(".listhead .buttons");
   const reveal = ib(I18n.translate("Ordner anzeigen"), "folder", FolderNav.togglePane);
   reveal.setAttribute("aria-expanded", "false");

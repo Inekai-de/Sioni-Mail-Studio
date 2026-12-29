@@ -3,7 +3,7 @@
 ## Installation oder Update
 
 1. Lade das Setup und die SHA-256-Liste aus derselben Veröffentlichung herunter.
-2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
+2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.4_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
 3. Sichere ein vorhandenes Profil vollständig und schließe Sioni. Für ein Update verwende den bisherigen Installationsordner.
 4. Öffne nach der Installation zuerst ein Testprofil. Prüfe Posteingang, Kalender und Anhänge, bevor du mit produktiven Daten arbeitest.
 
@@ -27,3 +27,15 @@ Für die erste Einrichtung die portable ZIP vollständig in einen beschreibbaren
 ## Updates in der App
 
 Ab 2.3.2 unter **Einstellungen → Allgemein → Updates** auf **Jetzt prüfen** klicken. Auf Wunsch täglich beim ersten Programmstart prüfen. Die Auswahl der passenden Ausgabe erfolgt automatisch. Ohne Internetzugang oder bei ungültiger Signatur bleibt die Installation erhalten.
+
+## Hinweise zu 2.4
+
+Unter Postfachkomfort → Suchgruppen bis zu drei Suchen wählen und im Posteingang anzeigen lassen. Die aufklappbaren Bereiche zeigen jeweils zehn aktuelle Nachrichten. „Zusammenführen“ erweitert die Liste seitenweise. „Tab finden“ berücksichtigt Betreff, Absender und Konto.
+
+Unter Anhänge → Filter und Ansichten eigene Dateigruppen anlegen, etwa STL, 3MF und STEP. Die Auswahl der Endungen bleibt bei gespeicherten Suchen erhalten. Für „Versionen anzeigen“ mehrere gleichnamige Anhänge auswählen. „Namensmuster“ zeigt die geplanten Namen. Bei Kollisionen ergänzt das Programm eine Nummer.
+
+Bei der Nachrichtenvorlage mit Anlagen werden lokale Kopien in der Profildatenbank gespeichert. Schütze dein Profil und die Sicherungen. Für persönliche Serienanlagen eine Spalte „Dateiname“ mit eindeutigen einfachen Dateinamen einfügen und den Ordner auswählen. Nur Entwürfe. Prüfe jede Zuordnung vor dem Senden. Organisationslinks von OneDrive funktionieren unter Umständen nicht für externe Adressen. Es gibt keinen automatischen Upload.
+
+Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzliche Tage wählen. Einzelne Zeiten und Orte lassen sich anpassen. Für die Abstimmung mindestens zwei Zeiten mit gemeinsamem Ort wählen. Die Umfrage ersetzt die offene Eingabe. Bei eigenen synchronisierten CalDAV-Einzelterminen ohne Teilnehmer im Onlinemodus arbeiten. Netzwerkfehler können Teilerfolge verursachen. Vor erneutem Anlegen den Serverstand prüfen. Microsoft To Do erfordert Schreibrechte, damit du vorhandene Schritte abhaken oder wieder öffnen kannst.
+
+Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.

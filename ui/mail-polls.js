@@ -161,7 +161,7 @@ const MailPolls=(()=>{
       await MailTools.editList({name:"",members:addresses},()=>open(dates));
     },tr("Neue Kontaktliste"));
   }
-  function create(dates=false){
+  function create(dates=false,preset=null){
     const panel=el("div","poll-panel"),token=crypto.randomUUID(),account=el("select"),to=el("input"),question=el("input"),minutes=el("input");
     for(const a of state.accounts.filter(a=>a.enabled && !a.restore_pending))account.add(new Option(a.email,a.id,false,a.id===state.account));
     const send=el("input");
@@ -189,7 +189,12 @@ const MailPolls=(()=>{
       const del=ib(tr("Entfernen"),"trash",()=>row.remove());
       const row=line(input,del);options.append(row);input.focus();
     }
-    add();add();
+    if(preset){
+      question.value=[preset.title,preset.location].filter(Boolean).join(" · ");
+      minutes.value=String(preset.minutes);
+      for(const date of preset.dates){add();options.lastElementChild.querySelector("input").value=date}
+      if(preset.guests)to.value=preset.guests.join(", ")
+    }else{add();add()}
     send.type="checkbox";send.required=true;
     confirm.append(send,tr("Je Empfänger eine eigene E-Mail in den Postausgang legen."));
     panel.append(options,line(button(tr("Option hinzufügen"),"plus",add),button(tr("Umfragen"),"tasks",()=>open(dates))),

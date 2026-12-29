@@ -116,6 +116,7 @@ fn target(feature:&str,method:&str,path:&str)->Result<Url>{
         ("identity","GET",["me"])=>true,
         ("todo134","GET",["me","todo","lists"])=>true,
         ("todo134","GET"|"POST",["me","todo","lists",_,"tasks"])=>true,
+        ("todo134","GET"|"PATCH",["me","todo","lists",_,"tasks",_,"checklistItems",_])=>true,
         ("todo134","GET",["me","todo","lists",_,"tasks",_,"checklistItems"])=>true,
         ("todo134","GET"|"PATCH"|"DELETE",["me","todo","lists",_,"tasks",_])=>true,
         ("notesRead133","GET",["me","onenote","pages"]|["me","onenote","pages",_,"content"])=>true,

@@ -292,14 +292,32 @@ fn apply_actions(db: &Connection, m: &Value, r: &Value, new_arrival: bool) -> Re
     Ok(())
 }
 pub fn test14(db:&Connection,id:i64)->Result<Value>{
- let m=one(db,"SELECT m.*,m.marked135 AS starred,m.favorite135 AS favorite14 FROM mail_marks135 m WHERE id=?",[id])?;
+ // The real local rule executor only writes to this connection. Never schedule
+ // forwarding or commit the speculative folder, queue and flag changes.
+ let tx=db.unchecked_transaction()?;
+ let output=simulate24(&tx,id);
+ tx.rollback()?;
+ output
+}
+fn simulate24(db:&Connection,id:i64)->Result<Value>{
+ let mut halted=crate::protection::skip_rules(db,id)?;
+ let mut pending=false;
+ let mut m=one(db,"SELECT m.*,m.marked135 AS starred,m.favorite135 AS favorite14 FROM mail_marks135 m WHERE id=?",[id])?;
  let mut out=vec![];
  for r in list(db)?{
- let reason=if !in_scope(&r,n(&m,"account_id")){"Anderes Postfach"}else if !on(&r["enabled"]){"Deaktiviert"}else{match evaluate(&m,&r,s(&m,"body_state")=="full"){None=>"Inhalt nicht vollständig geladen",Some(true)=>"Treffer",Some(false)=>"Kein Treffer"}};
+ let reason=if halted{"Übersprungen"}else if pending{"Wartet auf vollständigen Inhalt"}else if !in_scope(&r,n(&m,"account_id")){"Anderes Postfach"}else if !on(&r["enabled"]){"Deaktiviert"}else{match evaluate(&m,&r,s(&m,"body_state")=="full"){None=>"Inhalt nicht vollständig geladen",Some(true)=>"Treffer",Some(false)=>"Kein Treffer"}};
  let mut detail=vec![];
  for key in ["conditions","exceptions"]{for c in r[key].as_array().into_iter().flatten(){let hit=if s(c,"field").starts_with("body")&&s(&m,"body_state")!="full"{"?"}else if condition(&m,c){"✓"}else{"×"};
  detail.push(format!("{}{} {} {} {}",if key=="exceptions"{"Ausnahme "}else{""},hit,s(c,"field"),s(c,"operator"),c["value"]));}}
+ if reason=="Treffer"{
+   apply_actions(db,&m,&r,false)?;
+   if crate::rule_forward::has_action(&r){detail.push("Weiterleitung nur beim Eingang, im Test gesperrt".to_owned())}
+   m=one(db,"SELECT m.*,m.marked135 AS starred,m.favorite135 AS favorite14 FROM mail_marks135 m WHERE id=?",[id])?;
+   if on(&r["stop"]){halted=true;detail.push("Weitere Regeln stoppen".to_owned())}
+ }else if reason=="Inhalt nicht vollständig geladen"{pending=true}
  out.push(json!({"rule":r["name"],"summary":reason,"details":detail}));}
+ let folder:String=db.query_row("SELECT name FROM folders WHERE id=?",[n(&m,"folder_id")],|row|row.get(0))?;
+ out.push(json!({"rule":"Zielordner","summary":folder,"details":[if pending{"Vorläufig"}else{"Lokale Regeln"}]}));
  Ok(out.into())
 }
 pub(crate) fn save_with_filing(db: &mut Connection, data: &Value, message_id: i64) -> Result<Value> {

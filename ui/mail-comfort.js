@@ -278,9 +278,31 @@ const MailComfort = (() => {
     }
     $("#search").focus({preventScroll:true});
   }
+  function custom24(){
+    try{return JSON.parse(localStorage.getItem("types24:"+state.root)||"[]").filter(v=>Array.isArray(v)&&/^ext:[a-z0-9+]+$/.test(v[0])).slice(0,12)}catch{return []}
+  }
+  function typeNames24(value){
+    const labels=new Map(attachmentTypes());
+    return value.split(",").map(k=>labels.get(k)||k).join(", ");
+  }
+  function editTypes24(done){
+    const p=document.createElement("div"),name=document.createElement("input"),ext=document.createElement("input"),key="types24:"+state.root,all=custom24();
+    p.className="work19";name.placeholder=name.ariaLabel="Gruppenname";name.maxLength=40;
+    ext.placeholder=ext.ariaLabel="Dateiendungen, z. B. STL, 3MF, STEP";ext.maxLength=220;
+    for(const [id,title] of all)p.append(button("Entfernen · "+title,"delete",async()=>{
+      localStorage.setItem(key,JSON.stringify(all.filter(v=>v[0]!==id)));formDone();await done()
+    }));
+    p.append(name,ext);modal("Eigene Dateigruppen",p,async()=>{
+      const values=[...new Set(ext.value.toLowerCase().trim().split(/[,; ]+/).map(v=>v.replace(/^\./,"")))];
+      const id="ext:"+values.sort().join("+");
+      if(!name.value.trim()||values.length>16||values.some(v=>!(/^[a-z0-9]{1,12}$/).test(v)))throw Error("Name und bis zu 16 Dateiendungen angeben.");
+      if(all.length>=12||attachmentTypes().some(([k,t])=>k===id||t.toLowerCase()===name.value.trim().toLowerCase()))throw Error("Gruppe bereits vorhanden oder 12 Gruppen erreicht.");
+      localStorage.setItem(key,JSON.stringify([...all,[id,name.value.trim()]]));await done()
+    })
+  }
   function attachmentTypes() {
     return [["pdf","PDF"],["image",tr("Bilder")],["document",tr("Dokumente")],
-      ["archive",tr("Archive")],["other",tr("Sonstige Dateien")],...[["word","Word"],["zip","ZIP"],["excel","Excel"],["power","PowerPoint"],["jpg","JPEG"],["png","PNG"],["webp","WebP"],["gif","GIF"],["heic","HEIC / HEIF"],["7z","7-Zip"],["rar","RAR"],["csv","CSV"],["txt","Text"],["rtf","RTF"],["odt","OpenDocument"],["mail","E-Mail"],["audio","Audio"],["video","Video"],["ics","Kalender"],["sheet",tr("Tabellen")]]];
+      ["archive",tr("Archive")],["other",tr("Sonstige Dateien")],...[["word","Word"],["zip","ZIP"],["excel","Excel"],["power","PowerPoint"],["jpg","JPEG"],["png","PNG"],["webp","WebP"],["gif","GIF"],["heic","HEIC / HEIF"],["7z","7-Zip"],["rar","RAR"],["csv","CSV"],["txt","Text"],["rtf","RTF"],["odt","OpenDocument"],["mail","E-Mail"],["audio","Audio"],["video","Video"],["ics","Kalender"],...custom24(),["sheet",tr("Tabellen")]]];
   }
   // Match the MB unit shown in the mail list. Keep the saved threshold in bytes.
   const mailMB = 1024 * 1024;
@@ -319,7 +341,7 @@ const MailComfort = (() => {
     if(f.attachments)chip("attachments",I18n.translate("Mit Anhang"),()=>delete f.attachments);
     if(f.list_id22)chip("list_id22","List-ID · "+f.list_id22,()=>delete f.list_id22);
     if(f.attachment_type){
-      const type = attachmentTypes().find(([key])=>key===f.attachment_type)?.[1];
+      const type = typeNames24(f.attachment_type);
       chip("attachment_type",tr("Anhang")+" · "+(type || tr("Dateityp"))+" · nur lokal geladene Mails",()=>delete f.attachment_type);
     }
     if(f.larger_than_bytes>0)chip("larger_than_bytes",tr("E-Mail über {size} MB",{size:searchSize(f.larger_than_bytes)}),()=>delete f.larger_than_bytes);
@@ -337,5 +359,5 @@ const MailComfort = (() => {
     bar.hidden=false;
     if(focused)bar.querySelector('[data-chip="'+focused+'"]')?.focus({preventScroll:true});
   }
-  return {envelope,chooseColor,composeColor,accountHeading,destinationPicker,moveTo,finishFiling,filingNotice,shortcut,undoButton,activities,progress,contactHistory,renderChips,rememberSearchOrigin,restoreQuickSearch,endSearch,attachmentTypes,mailMB,searchSize};
+  return {typeNames24,editTypes24,envelope,chooseColor,composeColor,accountHeading,destinationPicker,moveTo,finishFiling,filingNotice,shortcut,undoButton,activities,progress,contactHistory,renderChips,rememberSearchOrigin,restoreQuickSearch,endSearch,attachmentTypes,mailMB,searchSize};
 })();

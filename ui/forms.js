@@ -883,7 +883,7 @@ const Forms = (() => {
         check(tr("Nur vollständig lokal verfügbare E-Mails"),"s-full-only",f.full_only) +
         fld(I18n.translate("Name für einen Suchordner (optional)"), "s-name",edit?.name||""),
       async () => {
-        const type = val("s-att");
+        const type = more24.open ? checks24.filter(c=>c.checked).map(c=>c.value).join(",") || val("s-att") : val("s-att");
         const size = val("s-size").trim().replace(",", ".");
         const bytes = Math.floor(Number(size) * MailComfort.mailMB);
         if (size && (!/^\d+(?:\.\d{1,3})?$/.test(size) || !Number.isSafeInteger(bytes) || bytes <= 0)) {
@@ -900,6 +900,7 @@ const Forms = (() => {
           since: Number(val("s-period")) ? "" : val("s-since"),
           until: Number(val("s-period")) ? "" : val("s-until"),
           attachments: type === "any",
+          all_types24: more24.open && all24.checked,
           attachment_type: type === "any" ? "" : type,
           larger_than_bytes: bytes,
         };
@@ -947,7 +948,18 @@ const Forms = (() => {
     const explainType = () => {
       body.querySelector("#s-att-note").hidden = !typeField.value || typeField.value === "any";
     };
-    typeField.onchange = explainType;
+    const more24=document.createElement("details"),summary24=document.createElement("summary"),grid24=document.createElement("div");
+    summary24.textContent="Mehrere Dateitypen";grid24.className="fields2";more24.append(summary24,grid24);
+    const chosen24=(f.attachment_type||"").split(",");
+    function check24(key,title,checked){
+      const c=document.createElement("input"),l=document.createElement("label");
+      c.type="checkbox";c.value=key;c.checked=checked;l.className="check";l.append(c,title);grid24.append(l);return c
+    }
+    const all24=check24("","Alle gewählten Typen erforderlich",!!f.all_types24);
+    const checks24=MailComfort.attachmentTypes().map(([k,t])=>check24(k,t,chosen24.includes(k)));
+    more24.open=chosen24.length>1;
+    body.querySelector("#s-att-note").after(more24);
+    typeField.onchange=()=>{more24.open=false;checks24.forEach(c=>c.checked=c.value===typeField.value);explainType()};
     explainType();
   }
   function itemField(t, x, series) {
@@ -2061,6 +2073,7 @@ const Forms = (() => {
     for (const step of steps) {
       entry(view, Workflows.stepName(step), stepDescription(step.actions), [
         [I18n.translate("Bearbeiten"), "edit", () => step.actions.chain14?.length?Mail14.chain(step,refresh):stepEditor(step, refresh)],
+        [tr("Duplizieren"),"copy",()=>Mail14.chain({...step,id:0,name:step.name+" (Kopie)",actions:{...step.actions,key14:""}},refresh)],
         [tr("Als Aktionskette bearbeiten"),"rules",()=>Mail14.chain(step,refresh)],
         [
           I18n.translate("Entfernen"),
@@ -4048,8 +4061,19 @@ const Forms = (() => {
         view.inert = committed;
       }
     });
+    let sizeRun24=0;
     function files() {
-      const box = $("#c-files");
+      const box = $("#c-files"),generation=++sizeRun24;
+      const local=fileList.filter(f=>f.path);
+      if(local.length)call("studio16",{op:"sizes24",paths:local.map(f=>f.path)}).then(sizes=>{
+        if(!box.isConnected||state.locked||sizeRun24!==generation)return;
+        const limit=Number(localStorage.getItem("limit24:"+state.root)??10);
+        if(limit>0&&sizes.some(n=>n>=limit*1048576)){
+          const hint=document.createElement("small");
+          hint.textContent="Große Anlage · OneDrive-Link bis 64 MiB möglich. Externe Empfänger haben meist keinen Zugriff. Ohne Bestätigung bleibt die Datei angehängt.";
+          box.append(hint)
+        }
+      }).catch(()=>{});
       box.replaceChildren();
       box.hidden = !fileList.length;
       for (const f of fileList) {
@@ -4067,7 +4091,7 @@ const Forms = (() => {
         })));
       }
     }
-    files();
+    renderFiles24=files;files();
     if (forward?.notice) {
       composeStatus(forward.notice);
       notify(forward.notice);
@@ -4101,6 +4125,7 @@ const Forms = (() => {
     return temp.content.textContent || "";
   }
   function addressBook() { return RecipientPicker.book(); }
+  let renderFiles24=()=>{};
   async function templates() {
     const list = await call("organizer", { table: "message_templates" });
     const outlookChoices = await OutlookFiles.choices();
@@ -4109,11 +4134,23 @@ const Forms = (() => {
     const choice = list.map((t) => [
       t.name,
       "notes",
-      () => {
+      async () => {
+        const copies=await call("studio16",{op:"copies24",id:t.id});
+        if(copies.length&&!await Planning133.confirmText("Vorlagenanlagen übernehmen",copies.map(f=>f.filename+" · "+f.size+" B").join("\n"),"Einfügen"))return;
+        if(!ed.isConnected||state.locked)return;
         ComposeTools.insertTemplate(ed,selection,t,true);
+        if(copies.length){fileList.push(...copies);renderFiles24()}
         draftChanged();
       },
     ]);
+    if(fileList.length)choice.push(["Vorlage mit Anlagen speichern …","attachment",()=>{
+      const box=document.createElement("div"),name=document.createElement("input");name.required=true;name.placeholder=name.ariaLabel="Vorlagenname";box.className="work19";box.append(name);
+      const files=[...fileList];for(const f of files)box.append(document.createTextNode(f.filename),document.createElement("br"));
+      const body=ComposeTools.selectionBody(ed,selection,true);
+      modal("Lokale Kopien in der Profildatenbank speichern",box,async()=>{
+        await call("studio16",{op:"template24",files,data:{name:name.value.trim(),subject:val("c-subject"),body}});notify("Vorlage gespeichert.")
+      })
+    }]);
     choice.push(...outlookChoices, [tr("Als OFT-Vorlage speichern …"), "download", () => OutlookFiles.exportDraft(collectForm())]);
     choice.push([
       I18n.translate("Text als Vorlage speichern"),

@@ -171,7 +171,7 @@ const AttachmentPreview = (() => {
       if (AppLock.locked) return;
       progress(tr("Speichere {current} von {total} …",{current:saved+failed.length+1,total}));
       try {
-        await call("saveMailFileCopy",{...ref(file),message:file.message_id,path:folder});
+        await call("saveMailFileCopy",{...ref(file),message:file.message_id,path:folder,prefix24:file.named24?file.prefix24:""});
         saved++;
       } catch (error) {failed.push({file,error:error.message});}
     }

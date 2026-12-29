@@ -29,7 +29,9 @@ pub(super) fn create(db:&Connection,a:&Value)->Result<Value>{
         row["meeting_type"]=json!(organizer::meeting_type(&row));
     }
     row["id"]=Value::Null;
+    let location=row["location"].clone();
     for date in dates {
+        row["location"]=date.get("location").filter(|v|v.is_string()).cloned().unwrap_or_else(||location.clone());
         row["start"]=date["start"].clone();
         row["end"]=date["end"].clone();
         check_time(&row)?;
@@ -61,11 +63,11 @@ fn followup221_atomic()->Result<()>{
     let mut args=json!({"revision":ver,"source221":id,"audience":[],"dates221":[first,first],"guests221":true,"preview221":[{"address":"a@example.test","optional":1}]});
     assert!(command(&mut db,"calendarBatch",&args).is_err());
     assert_eq!(db.query_row("SELECT COUNT(*) FROM events",[],|r|r.get::<_,i64>(0))?,1);
-    args["dates221"][1]=json!({"start":"2026-05-09T19:00","end":"2026-05-09T22:00"});
+    args["dates221"][1]=json!({"start":"2026-05-09T19:00","end":"2026-05-09T22:00","location":"Raum B"});
     let history=command(&mut db,"calendarBatch",&args)?;
     assert!(command(&mut db,"calendarBatch",&args).is_err());
     let rows=history["after"].as_array().unwrap();
-    assert_eq!(rows.len(),2);
+    assert_eq!(rows.len(),2);assert_eq!(rows[1]["location"],"Raum B");assert_eq!(rows[0]["location"],"Raum A");
     assert_ne!(rows[0]["uid"],rows[1]["uid"]);
     for r in rows{
         assert_eq!(r["category"],"Verein");assert_eq!(r["calendar_private"],1);

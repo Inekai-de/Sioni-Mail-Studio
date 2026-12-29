@@ -194,9 +194,9 @@ mod github_tests {
         let verified=remote.catalog(&Value::Null)?;
         for kind in ["installer","portable"]{
             let release=candidate_from(&verified,kind,false,[10,0,22621,0],(version("2.3.1").unwrap(),1))?.context("Release fehlt")?;
-            ensure!(release.version==VERSION,"Andere Version");
+            ensure!(version(&release.version)==version(VERSION),"Andere Version");
             ensure!(candidate(&verified,kind,false,[10,0,22621,0])?.is_none(),"Eigenes Update");
-            let r=remote.package(kind,VERSION)?;
+            let r=remote.package(kind,&release.version)?;
             copy_package(r.into_reader(),std::io::sink(),&release,&|_|{})?;
             println!("{kind} {} {}",release.length,release.sha256);
         }

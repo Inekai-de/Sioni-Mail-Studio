@@ -961,7 +961,12 @@ pub fn run(
                 (name, bytes)
             };
             let path = Path::new(s(a,"path"));
-            if batch {crate::security_providers::save_attachment_copy(path,&name,bytes.as_slice())?.into()}
+            if batch {
+                let prefix=s(a,"prefix24");
+                anyhow::ensure!(prefix.len()<=80 && prefix.bytes().all(|c|c.is_ascii_alphanumeric()||b"@._ -".contains(&c)),"Namensmuster prüfen.");
+                let target=if prefix.is_empty(){name}else{format!("{prefix} - {name}")};
+                crate::security_providers::save_attachment_copy(path,&target,bytes.as_slice())?.into()
+            }
             else {crate::security_providers::save_attachment(path,&name,bytes.as_slice())?; Value::Null}
         }
         "importFindings" => store::rows(&db,"SELECT seq,kind,folder,subject,reason FROM import_findings WHERE run=? AND seq>? ORDER BY seq LIMIT 50",params![s(a,"run"),n(a,"after")])?.into(),

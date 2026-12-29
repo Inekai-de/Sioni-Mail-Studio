@@ -37,7 +37,7 @@ pub(super) fn run(db: &mut Connection, a: &Value) -> Result<Value> {
  }
  "bookings21"=>Ok(rows(db,"SELECT e.id,e.title,e.start,e.end,e.recurrence,h.sequence,h.organizer,(SELECT group_concat(address,',') FROM meeting_members b WHERE b.event=e.id) members,m.status,m.address FROM meeting_members m JOIN events e ON e.id=m.event JOIN meeting_hosts h ON h.event=e.id JOIN settings k ON k.key='work21_rooms_'||e.id AND lower(json_extract(k.value,'$.email'))=lower(m.address) WHERE h.account=? AND h.cancelled=0 ORDER BY e.start DESC LIMIT 100",[id])?.into()),
  "load21"|"save21"=>{
- let key=match s(a,"key"){"files22"|"wait22"|"tabs"|"todo"|"links"|"aside"|"signature"|"rooms"|"gal"|"lists"=>format!("work21_{}_{}",s(a,"key"),id),_=>bail!("Ungültiger Bereich")};
+ let key=match s(a,"key"){"scan24"|"files22"|"wait22"|"tabs"|"todo"|"links"|"aside"|"signature"|"rooms"|"gal"|"lists"=>format!("work21_{}_{}",s(a,"key"),id),_=>bail!("Ungültiger Bereich")};
  if s(a,"op")=="save21"{
  let data=a["data"].to_string();ensure!(data.len()<256000,"Zu viele Einträge");
  db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)",params![key,data])?;
@@ -50,7 +50,8 @@ pub(super) fn run(db: &mut Connection, a: &Value) -> Result<Value> {
  let ids=a["ids"].as_array().context("Auswahl fehlt")?; ensure!(ids.len()<=10000,"Zu viele Nachrichten");
  let data=a["ids"].to_string();
  if s(a,"op")=="aside21"{db.execute("DELETE FROM aside19 WHERE mid IN (SELECT value FROM json_each(?))",[data])?;return Ok(true.into())}
- Ok(rows(db,"SELECT m.id FROM json_each(?) j JOIN messages m ON m.id=j.value ORDER BY j.key",[data])?.into())
+ if a["meta24"]!=true{return Ok(rows(db,"SELECT m.id FROM json_each(?) j JOIN messages m ON m.id=j.value ORDER BY j.key",[data])?.into())}
+ Ok(rows(db,"SELECT m.id,m.subject,m.sender,m.account_id FROM json_each(?) j JOIN messages m ON m.id=j.value ORDER BY j.key",[data])?.into())
  }
  "contacts21"=>{
  let list=a["emails"].as_array().context("Keine Auswahl")?;ensure!(id>0&&list.len()<=100,"Auswahl prüfen");
@@ -121,11 +122,13 @@ fn profile21() -> Result<()> {
  for (i,name) in ["a.zip","x.ZIP","word.DOCX","old.doc","test.zip.exe","img.JPG","y.xlsx","Bild.png","test.pdf"].iter().enumerate(){
  db.execute("INSERT INTO attachments(id,message_id,filename,content_type,size,path,is_attachment) VALUES(?,1,?,'application/octet-stream',11,?,1)",params![i+1,name,format!("attachments/{i}")])?;
  }
- for (k,cnt) in [("zip",2),("word",2),("jpg",1),("png",1),("excel",1),("pdf",1),("rar",0)]{
+ for (k,cnt) in [("ext:docx+png",2),("ext:zip",2),("ext:zip' OR 1=1",0),("ext:zip.exe",0),("zip",2),("word",2),("jpg",1),("png",1),("excel",1),("pdf",1),("rar",0)]{
  let q=json!({"desk15":true,"fileType":k,"account":1});
  assert_eq!(crate::pdf_search::find(&db,&q,true,100)?.len(),cnt,"{k}");
  }
  db.execute("UPDATE messages SET has_attachments=1,date='2026-03-31T23:59:59Z' WHERE id=1",[])?;
+ assert_eq!(crate::store::selection_ids(&db,&json!({"kind":"all","attachment_type":"word,ext:zip","all_types24":true}))?,vec![1]);
+ assert!(crate::store::selection_ids(&db,&json!({"kind":"all","attachment_type":"word,ext:stl","all_types24":true}))?.is_empty());
  let q=json!({"desk15":true,"fileType":"pdf,word,zip","account":1,"min22":11,"max22":11,"from22":1772323200,"to22":1775001600});
  assert_eq!(crate::pdf_search::find(&db,&q,true,100)?.len(),5);
  let mut q=q;q["max22"]=10.into();assert!(crate::pdf_search::find(&db,&q,true,100)?.is_empty());

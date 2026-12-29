@@ -128,7 +128,10 @@ pub(super) fn still_selected(job:&Download<'_>,m:&Value)->Result<bool>{
 fn search_targets(db:&Connection,scope:&Value)->Result<Value>{
     ensure!(scope.is_object() && scope["search_active"]==true,"Ungültige Auswahl.");
     reset(db)?;
-    if scope["pdf"]==true {
+    if let Some(ids)=scope.get("repair24"){
+        ensure!(ids.as_array().is_some_and(|v|!v.is_empty() && v.len()<=100000 && v.iter().all(|i|i.as_i64().is_some_and(|n|n>0))),"Auswahl prüfen.");
+        db.execute(&format!("{INSERT} {VALID} AND a.protocol='imap' AND m.id IN (SELECT value FROM json_each(?))"),[ids.to_string()])?;
+    }else if scope["pdf"]==true {
         let clause=crate::pdf_search::archive_clause(db,scope)?;
         db.execute(&format!("{INSERT} {VALID} AND (?1=0 OR m.account_id=?1) {clause}"),[n(scope,"account")])?;
     } else {

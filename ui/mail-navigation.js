@@ -154,7 +154,7 @@ const MailNavigation = (() => {
     if (f.full_only) details.push(tr("Nur vollständig lokal verfügbare E-Mails"));
     if (f.archive_scope) details.push(ArchiveTools.scopeName(f.archive_scope));
     if (f.archive_group) details.push(tr("Identische E-Mails")+" · "+tr("Zusammenfassen"));
-    if (f.attachment_type) details.push(MailComfort.attachmentTypes().find(([key]) => key === f.attachment_type)?.[1]);
+    if (f.attachment_type) details.push(MailComfort.typeNames24(f.attachment_type));
     else if (f.attachments) details.push(tr("Mit Anhang"));
     if (f.larger_than_bytes) details.push("> "+MailComfort.searchSize(f.larger_than_bytes)+" MB");
     if (f.period_days) details.push(tr("Letzte ")+f.period_days+tr(" Tage"));

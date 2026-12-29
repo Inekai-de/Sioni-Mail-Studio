@@ -240,7 +240,8 @@ const MailDocuments = (() => {
       const panel=element("div","reply-watch-options"),input=element("input");input.type="date";input.min=localDate(0);input.value=getDate()?.slice(0,10)||localDate(3);const clock=element("input");clock.type="time";clock.value=getDate()?.slice(11,16)||"09:00";clock.setAttribute("aria-label","Uhrzeit");panel.append(clock);
       input.ariaLabel=tr("Erinnern am");input.required=true;
       const apply=async value=>{await setDate(value);refresh();};
-      panel.append(element("p","",tr("Sioni erinnert dich an diesem Tag um 9 Uhr, falls die Antwort noch fehlt.")));
+      const hint24=element("p"),update24=()=>{hint24.textContent="Falls die Antwort fehlt, erinnert dich Sioni am "+input.value.split("-").reverse().join(".")+" um "+clock.value+" Uhr."};
+      panel.append(hint24);clock.oninput=input.oninput=update24;update24();
       const quick=element("div","toolrow");
       for(const [label,days] of [[tr("Morgen"),1],[tr("Am Freitag"),(5-new Date().getDay()+7)%7||7],[tr("In einer Woche"),7]]){
         quick.append(button(label,"clock",async()=>{await apply(localDate(days)+"T"+clock.value);formDone();}));

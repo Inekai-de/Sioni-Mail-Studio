@@ -433,16 +433,23 @@ const FolderNav = (() => {
           !!state.localScope === !!search.local_only,
       );
       Search139.bind(b,search,()=>{
-        confirmBox(
-          I18n.translate("Suchordner entfernen"),
-          search.name,
-          async () => {
+        const used=Work19.usage24(search.id),panel=document.createElement("div"),select=document.createElement("select"),others=state.prefs.saved_searches.filter(s=>s.id!==search.id);
+        panel.textContent=search.name;
+        if(used.length){
+          panel.append(document.createElement("br"),"Verwendet in "+used.join(", "));
+          select.add(new Option("Ersatz auswählen …",""));select.ariaLabel="Ersatzsuche";
+          others.forEach((s,i)=>select.add(new Option(s.name,i)));
+          panel.append(select)
+        }
+        modal("Suchordner entfernen",panel,async()=>{
+            if(used.length&&!select.value)throw Error("Bitte eine Ersatzsuche wählen oder die Verknüpfungen zuerst entfernen.");
             await call("setting", {
               key: "saved_searches",
               value: (state.prefs.saved_searches || []).filter(
                 (x) => x.id !== search.id,
               ),
             });
+            if(used.length)Work19.replace24(search.id,others[+select.value]);
             await snap();
             folders();
           },

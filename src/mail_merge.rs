@@ -50,6 +50,23 @@ pub(crate) fn run_batch(
     form["draft_id"] = json!(0);
     let letters = a["letters"].as_array().filter(|v|!v.is_empty())
         .context("Bitte einen Empfänger angeben.")?;
+    let mut individual=Vec::new();
+    if let Some(root)=a.get("directory24").and_then(Value::as_str).filter(|v|!v.is_empty()){
+        ensure!(!queue,"Individuelle Anlagen zuerst als Entwürfe speichern.");
+        let folder=std::path::Path::new(root).canonicalize()?;
+        ensure!(folder.is_dir(),"Ordner prüfen.");
+        let mut names=HashSet::new();
+        for letter in letters{
+            let name=s(letter,"file24");
+            ensure!(!name.is_empty() && name==mime::clean_name(name) && !name.contains(['/',':',char::from(92)]) && names.insert(name.to_lowercase()),"Dateiname fehlt, ist doppelt oder unzulässig.");
+            let raw=folder.join(name);
+            ensure!(raw.symlink_metadata()?.file_type().is_file(),"Bitte eine reguläre Datei wählen.");
+            let path=raw.canonicalize()?;
+            ensure!(path.parent()==Some(&folder) && path.file_name()==Some(std::ffi::OsStr::new(name)),"Dateizuordnung prüfen.");
+            individual.push(json!({"path":path,"filename":name}));
+        }
+    }
+    let base=form["files"].as_array().cloned().unwrap_or_default();
     let mut seen = HashSet::new();
     for letter in letters {
         let address = s(letter,"to");
@@ -70,6 +87,9 @@ pub(crate) fn run_batch(
             check(store,c)?;
             let address = s(letter,"to");
             for k in ["to","subject","text","html"] {form[k] = letter[k].clone();}
+            if let Some(file)=individual.get(i){
+                let mut files=base.clone();files.push(file.clone());form["files"]=Value::Array(files);
+            }
             let (mail,_) = compose::build(store,&db,&form,&sender,!queue)?;
             let dest = mail.envelope().to();
             if queue {
@@ -141,6 +161,38 @@ mod tests {
                        {"to":"tom@example.test","subject":"Für Tom","text":"Hallo Tom","html":"<b>Hallo Tom</b>"}]})
     }
 
+    #[test]
+    fn personal24()->Result<()> {
+        let home=tempfile::tempdir()?;
+        let store=Store::open(home.path())?;
+        let mut db=store.db()?;
+        db.execute("INSERT INTO accounts(email,enabled) VALUES('me@example.test',1)",[])?;
+        let cancel=AtomicBool::new(false);
+        let invoke=|data:&Value|run(&store,"mailMerge",data,&cancel,&|_|{});
+        let mut a=batch();
+        a["directory24"]=json!(home.path());
+        for (i,k) in ["anna.txt","tom.txt"].iter().enumerate(){
+            std::fs::write(home.path().join(k),k.as_bytes())?;
+            a["letters"][i]["file24"]=json!(k);
+        }
+        let mut bad=a.clone();
+        bad["action"]=json!("queue");bad["confirmed"]=json!(true);assert!(invoke(&bad).is_err());
+        for file in ["anna.txt","../outside.txt","does-not-exist","a:foo",""]{
+            bad=a.clone();bad["letters"][1]["file24"]=json!(file);
+            assert!(invoke(&bad).is_err())
+        }
+        assert_eq!(invoke(&a)?["count"],2);
+        for (who,file) in [("anna@example.test","anna.txt"),("tom@example.test","tom.txt")]{
+            assert_eq!(db.query_row("SELECT filename FROM attachments a JOIN messages m ON m.id=a.message_id WHERE m.recipient LIKE '%'||?||'%'",[who],|r|r.get::<_,String>(0))?,file);
+        }
+        let tid=crate::studio16::run(&store,&mut db,&json!({"op":"template24","data":{"name":"Brief","subject":"X","body":"Y"},"files":[{"path":home.path().join("anna.txt")}]}))?;
+        std::fs::remove_file(home.path().join("anna.txt"))?;
+        let copies=crate::studio16::run(&store,&mut db,&json!({"op":"copies24","id":tid}))?;
+        assert_eq!(copies[0]["filename"],"anna.txt");
+        let mut c=batch();c["template"]["files"]=copies;assert_eq!(invoke(&c)?["count"],2);
+        assert_eq!(db.query_row("SELECT count(*) FROM attachments WHERE filename='anna.txt'",[],|r|r.get::<_,i64>(0))?,3);
+        Ok(())
+    }
     #[test]
     fn individual_drafts_and_outbox_preserve_content_and_protect_addresses() -> Result<()> {
         let home = tempfile::tempdir()?;

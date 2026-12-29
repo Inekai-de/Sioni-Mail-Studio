@@ -1,3 +1,11 @@
+# Sioni Mail Studio 2.4
+
+- Suchgruppen im Posteingang einblenden, Treffer zusammenführen, Nachrichtentabs finden und Schnellfilter pro Ordner merken.
+- In der Mailsuche mehrere Anhangstypen mit „alle“ oder „mindestens einer“ verknüpfen. Eigene Endungsgruppen, Versionsvergleich und Namensmuster für ausgewählte Dateien.
+- Antworterinnerung mit gewählter Zeit, Nachfragen als Einzelentwürfe, Vorlagen mit Anlagen, persönliche Anlagen bei Serienmails und Regeltest in Reihenfolge.
+- Folgetermine mit abweichenden Zeiten und Orten, Konflikthinweisen und Übernahme in eine Umfrage. CalDAV und To Do benötigen ein passendes Konto und Schreibrechte.
+- Offlineprüfung fortsetzen und nur fehlende IMAP-Kopfzeilennachrichten vollständig laden.
+
 # Sioni Mail Studio 2.3.2
 
 - Reguläre Ausgabe für Windows x64. Der signierte Update-Katalog und die Downloads liegen vollständig auf GitHub.

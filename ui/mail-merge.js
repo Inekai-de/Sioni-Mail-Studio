@@ -157,6 +157,16 @@ const MailMerge = (() => {
       if(await Planning133.confirmText("Testmail",sender.email+" · "+v.subject,"Test senden"))
         await commit({sample17:true,token:crypto.randomUUID(),action:"queue",confirmed:true,letters:[{...v,to:sender.email,subject:"[Test] "+v.subject}],delay:Number(state.prefs.undo_seconds??10)});
     }));
+    const individual=people.some(p=>Object.hasOwn(p.values||{},"dateiname"));
+    let directory24="";
+    if(individual){
+      send.disabled=true;send.checked=false;
+      const folder=element("small");
+      panel.append(button("Ordner für persönliche Anlagen wählen","folder",async()=>{
+        directory24=await pick("directory","Ordner der persönlichen Anlagen wählen")||"";folder.textContent=directory24
+      }),folder,element("strong","","Spalte Dateiname · nur Einzelentwürfe"));
+      for(const person of people)panel.append(element("p","",person.email+" → "+(person.values?.dateiname||"Dateiname fehlt")))
+    }
     const token=crypto.randomUUID();
     modal(tr("Serienmail"),panel,async()=>{
       const queue=send.checked;
@@ -167,8 +177,9 @@ const MailMerge = (() => {
       panel.inert=true;
       status.textContent=tr("Nachrichten werden vorbereitet …");
       try {
-        const letters=people.map(person=>personalize(data,person));
-        await commit({token,action:queue?"queue":"draft",confirmed:queue,letters,
+        if(individual&&!directory24)throw Error("Bitte den Ordner für die persönlichen Anlagen wählen.");
+        const letters=people.map(person=>({...personalize(data,person),file24:individual?person.values?.dateiname:""}));
+        await commit({token,directory24,action:queue?"queue":"draft",confirmed:queue,letters,
           delay:Number(state.prefs.undo_seconds??10)});
       } finally {
         status.textContent="";
