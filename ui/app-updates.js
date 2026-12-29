@@ -17,7 +17,7 @@ const AppUpdates = {
     const line=document.createElement("p");
     line.textContent="Sioni Mail Studio "+state.version+(state.portableLocation?" · Portable":" · Setup")+" · Windows x64";
     heading.append(line);
-    const area=group(parent,t("Updates"),t("Sioni prüft den signierten Katalog auf updates.sioni.de. Download und Installation bestätigst du einzeln."),"refresh");
+    const area=group(parent,t("Updates"),t("Sioni prüft den signierten Katalog auf GitHub. Download und Installation bestätigst du einzeln."),"refresh");
     const actions=document.createElement("div"),status=document.createElement("p");
     actions.className="toolrow";
     status.setAttribute("role","status");

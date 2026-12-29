@@ -2,7 +2,7 @@
 
 Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer, Kalender, Kontakte, Anhänge, Aufgaben und Notizen in einem Fenster zusammen. Entwickelt in Rust, ohne KI-Funktionen.
 
-**[Version 2.3.1 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.1)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
+**[Version 2.3.2 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
 
 ![Posteingang mit zwei Konten, farbigen Favoriten und geöffneter Nachricht](screenshots/posteingang.png)
 
@@ -10,12 +10,13 @@ Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer
 
 | Download | Verwendung |
 | --- | --- |
-| [Setup für Windows x64](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Setup_Windows_x64.exe) | Installation und Aktualisierung einer vorhandenen Installation |
-| [Portable Version](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Portable_x64.zip) | Komplett in einen beschreibbaren Ordner entpacken und SioniMailStudio.exe starten |
-| [Vollständiges Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/Sioni_Mail_Studio_2.3.1_Quellcode.zip) | Eigener Build mit den zugehörigen Ressourcen und Abhängigkeiten |
-| [SHA-256-Prüfsummen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.1/SHA256SUMS.txt) | Heruntergeladene Dateien vor dem Öffnen vergleichen |
+| [Setup für Windows x64](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe) | Installation und Aktualisierung einer vorhandenen Installation |
+| [Portable Version](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Portable_x64.zip) | Komplett in einen beschreibbaren Ordner entpacken und SioniMailStudio.exe starten |
+| [Update für vorhandene portable Installationen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Portable_Update_x64.exe) | Im bisherigen Programmordner aktualisieren. Für die Ersteinrichtung die ZIP verwenden |
+| [Vollständiges Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Quellcode.zip) | Eigener Build mit den zugehörigen Ressourcen und Abhängigkeiten |
+| [SHA-256-Prüfsummen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/SHA256SUMS.txt) | Heruntergeladene Dateien vor dem Öffnen vergleichen |
 
-**Vorabversion.** Die Windows-Pakete sind unsigniert. Die Installationsprüfung erfolgt unter Wine. Der Praxistest unter Windows 11 mit WebView2 und Virenschutz steht aus. Vor einem Update das Profil vollständig sichern und die Wiederherstellung prüfen.
+**Reguläre Veröffentlichung.** Die Windows-Pakete sind unsigniert. Die Installationsprüfung erfolgt unter Wine. Der Praxistest unter Windows 11 mit WebView2 und Virenschutz steht aus. Vor einem Update das Profil vollständig sichern und die Wiederherstellung prüfen.
 
 ## Im Alltag
 
@@ -41,7 +42,7 @@ Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer
 
 ### Updates
 
-Unter **Einstellungen → Allgemein → Updates** prüft „Jetzt prüfen“ den signierten Katalog auf updates.sioni.de. Die automatische Prüfung beim Start ist optional. GitHub-Veröffentlichungen können dem Katalog zeitlich voraus sein.
+Unter **Einstellungen → Allgemein → Updates** prüft „Jetzt prüfen“ den signierten Katalog direkt bei GitHub. Die automatische Prüfung beim Start ist optional. Für 2.3.1 und ältere Versionen ist einmalig ein manueller Wechsel erforderlich. Weitere Updates bezieht Sioni direkt von GitHub Releases. Die App prüft die signierten Metadaten, Paketgröße und SHA-256. Download und Installation bestätigst du einzeln.
 
 ![Manuelle Update-Prüfung und optionale Einstellungen](screenshots/updates.png)
 

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "SIONI_DIR=%~1"
-set "SIONI_BASE=Sioni_Mail_Studio_2.3.1"
+set "SIONI_BASE=Sioni_Mail_Studio_2.3.2"
 set "SIONI_OUT=%CD%\Ausgabe"
 set "SIONI_TMP=%SIONI_OUT%\pack-%RANDOM%-%RANDOM%"
 mkdir "%SIONI_TMP%" || exit /b 1

@@ -14,11 +14,10 @@ use std::{fs, io::{Read,Write}, path::{Path,PathBuf},sync::Arc,time::{Duration,I
 const VERSION:&str=env!("CARGO_PKG_VERSION");
 const BUILD:u64=1;
 const APP:&str="sioni-mail-studio";
-const SERVER:&str="https://updates.sioni.de/repo.php?path=";
 const MAX_PACKAGE:u64=2*1024*1024*1024;
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default)]
-struct History { trust:Value, #[serde(flatten)] editions:std::collections::BTreeMap<String,Preferences> }
+struct History { github_v1:bool, trust:Value, #[serde(flatten)] editions:std::collections::BTreeMap<String,Preferences> }
 #[derive(Serialize,Deserialize)]
 #[serde(default)]
 struct Preferences {
@@ -90,42 +89,125 @@ fn bypass_https_proxy(list: &str, host: &str) -> bool {
     })
 }
 
-struct Remote(ureq::Agent);
+const CATALOG: &str = "https://raw.githubusercontent.com/Inekai-de/Sioni-Mail-Studio/main/updates/catalog-v1.json";
+const RELEASES: &str = "https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download";
+const CDN: &str = "release-assets.githubusercontent.com";
+
+fn package_url(kind:&str, v:&str) -> Result<String> {
+    ensure!(v.len()<=48 && version(v).is_some() && v.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'.'), "Ungültige GitHub-Version.");
+    let suffix=match kind {
+        "installer"=>"Setup_Windows_x64",
+        "portable"=>"Portable_Update_x64",
+        _=>bail!("Unbekannte Programmausgabe."),
+    };
+    Ok(format!("{RELEASES}/v{v}/Sioni_Mail_Studio_{v}_{suffix}.exe"))
+}
+
+fn asset_location(raw:&str)->Result<url::Url>{
+    let u=url::Url::parse(raw).context("Ungültige GitHub-Weiterleitung.")?;
+    ensure!(u.scheme()=="https" && u.host_str()==Some(CDN) && u.port().is_none()
+        && u.username().is_empty() && u.password().is_none() && u.fragment().is_none()
+        && u.path().starts_with("/github-production-release-asset/1516535718/"),
+        "Unerwartetes Downloadziel. Das Update wurde gestoppt.");
+    Ok(u)
+}
+
+struct Remote {
+    tls:Arc<native_tls::TlsConnector>,
+    proxy:Option<String>,
+    no_proxy:String,
+}
 impl Remote {
     fn new() -> Result<Self> {
-        let mut agent = ureq::AgentBuilder::new().redirects(0).https_only(true)
-            .timeout_connect(Duration::from_secs(8)).timeout_read(Duration::from_secs(30))
-            .tls_connector(Arc::new(native_tls::TlsConnector::new()?));
         let setting = |lower: &str, upper: &str| std::env::var(lower).ok().filter(|s| !s.is_empty())
             .or_else(|| std::env::var(upper).ok().filter(|s| !s.is_empty()));
-        if let Some(proxy) = setting("https_proxy", "HTTPS_PROXY") {
-            let server = url::Url::parse(SERVER)?;
-            if !bypass_https_proxy(&setting("no_proxy", "NO_PROXY").unwrap_or_default(), server.host_str().unwrap_or_default()) {
-                agent = agent.proxy(ureq::Proxy::new(proxy).map_err(|_| anyhow::anyhow!("Die HTTPS-Proxyadresse ist ungültig."))?);
+        Ok(Self{tls:Arc::new(native_tls::TlsConnector::new()?),proxy:setting("https_proxy","HTTPS_PROXY"),
+            no_proxy:setting("no_proxy","NO_PROXY").unwrap_or_default()})
+    }
+    fn request(&self,u:&url::Url,package:bool)->Result<ureq::Response>{
+        let mut agent=ureq::AgentBuilder::new().redirects(0).https_only(true)
+            .timeout_connect(Duration::from_secs(12)).timeout_read(Duration::from_secs(30))
+            .tls_connector(self.tls.clone());
+        if let Some(proxy)=&self.proxy {
+            if !bypass_https_proxy(&self.no_proxy,u.host_str().unwrap_or_default()){
+                agent=agent.proxy(ureq::Proxy::new(proxy.as_str()).map_err(|_|anyhow::anyhow!("Die HTTPS-Proxyadresse ist ungültig."))?);
             }
         }
-        Ok(Self(agent.build()))
-    }
-    fn get(&self,path:&str)->Result<Option<ureq::Response>>{
-        let url=format!("{SERVER}{path}");
-        let deadline=if path.starts_with("targets/packages/"){Duration::from_secs(1800)}else{Duration::from_secs(18)};
-        match self.0.get(&url).timeout(deadline).set("Accept-Encoding","identity").call(){
-            Ok(r) if r.status()==200=>Ok(Some(r)),
-            Err(ureq::Error::Status(404,_))=>Ok(None),
-            Err(ureq::Error::Status(code,_)) => bail!("Der Update-Server meldet HTTP {code}."),
-            Ok(response) => bail!("Der Update-Server meldet HTTP {}.", response.status()),
-            Err(ureq::Error::Transport(_)) => bail!("Die Verbindung zum Update-Server ist fehlgeschlagen."),
+        let deadline=Duration::from_secs(if package {1800}else{30});
+        match agent.build().get(u.as_str()).timeout(deadline).set("Accept-Encoding","identity").call(){
+            Ok(r)=>Ok(r),
+            Err(ureq::Error::Status(code,_))=>bail!("GitHub meldet HTTP {code}."),
+            Err(ureq::Error::Transport(_))=>bail!("Die Verbindung zu GitHub ist fehlgeschlagen."),
         }
     }
-    fn metadata(&self,path:&str)->Result<Option<Vec<u8>>>{
-        let Some(response)=self.get(path)? else{return Ok(None)};
+    fn package(&self,kind:&str,v:&str)->Result<ureq::Response>{
+        let first=self.request(&url::Url::parse(&package_url(kind,v)?)?,true)?;
+        let final_response=match first.status() {
+            301|302|303|307|308=>{
+                let u=asset_location(first.header("Location").context("GitHub-Downloadziel fehlt.")?)?;
+                self.request(&u,true)?
+            }
+            _=>first,
+        };
+        ensure!(final_response.status()==200,"Der Download von GitHub wurde abgebrochen.");
+        Ok(final_response)
+    }
+    fn catalog(&self,previous:&Value)->Result<trust::Verified>{
+        let response=self.request(&url::Url::parse(CATALOG)?,false)?;
+        ensure!(response.status()==200,"Der GitHub-Katalog ist nicht verfügbar.");
         let mut bytes=Vec::new();
         response.into_reader().take((trust::META_LIMIT+1) as u64).read_to_end(&mut bytes)?;
-        ensure!(bytes.len()<=trust::META_LIMIT,"Die Update-Metadaten sind zu groß.");Ok(Some(bytes))
+        verify_bundle(&bytes,previous)
+    }
+}
+fn verify_bundle(bytes:&[u8],previous:&Value)->Result<trust::Verified>{
+    ensure!(bytes.len()<=trust::META_LIMIT,"Der GitHub-Katalog ist zu groß.");
+    let files:std::collections::BTreeMap<String,String>=serde_json::from_slice(bytes)
+        .context("Der GitHub-Katalog ist ungültig.")?;
+    trust::refresh(previous,|p|Ok(files.get(p).map(|s|s.as_bytes().to_vec())))
+}
+
+#[cfg(test)]
+mod github_tests {
+    use super::*;
+    #[test] fn fixed_release_paths(){
+        assert_eq!(package_url("installer","2.3.2").unwrap(),format!("{RELEASES}/v2.3.2/Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe"));
+        assert!(package_url("portable","2.3.3rc1").unwrap().ends_with("_Portable_Update_x64.exe"));
+        assert!(package_url("other","2.3.3").is_err());
+        for v in ["../main","2.3.2?x","2.3.2#abc","2.3.2/","2.3.2%00","2.3.2rc+1"]{assert!(package_url("portable",v).is_err());}
+    }
+    #[test] fn only_github_cdn_for_this_repository(){
+        let good=format!("https://{CDN}/github-production-release-asset/1516535718/asset?sig=example");
+        assert!(asset_location(&good).is_ok());
+        for bad in [good.replace("https","http"),good.replace(CDN,"localhost"),good.replace(CDN,&format!("{CDN}.example")),good.replace(CDN,&format!("user@{CDN}")),good.replace("1516535718","456"),good.replace(CDN,&format!("{CDN}:8080")),format!("{good}#x")]{
+            assert!(asset_location(&bad).is_err());
+        }
+    }
+    #[test] fn reject_bad_bundle(){
+        for content in [b"{}".as_slice(),b"[]",b"not-json",b"{\"metadata/timestamp.json\":\"{}\"}"]{assert!(verify_bundle(content,&Value::Null).is_err());}
+        assert!(verify_bundle(&vec![0;trust::META_LIMIT+1],&Value::Null).is_err());
+    }
+    #[test]
+    #[ignore="Network integration with the signed GitHub release"]
+    fn github_release_roundtrip()->Result<()> {
+        let remote=Remote::new()?;
+        let verified=remote.catalog(&Value::Null)?;
+        for kind in ["installer","portable"]{
+            let release=candidate_from(&verified,kind,false,[10,0,22621,0],(version("2.3.1").unwrap(),1))?.context("Release fehlt")?;
+            ensure!(release.version==VERSION,"Andere Version");
+            ensure!(candidate(&verified,kind,false,[10,0,22621,0])?.is_none(),"Eigenes Update");
+            let r=remote.package(kind,VERSION)?;
+            copy_package(r.into_reader(),std::io::sink(),&release,&|_|{})?;
+            println!("{kind} {} {}",release.length,release.sha256);
+        }
+        Ok(())
     }
 }
 fn candidate(verified:&trust::Verified,kind:&str,test:bool,os:[u32;4])->Result<Option<Release>>{
     let current=(version(VERSION).context("Ungültige Programmversion.")?,BUILD);
+    candidate_from(verified,kind,test,os,current)
+}
+fn candidate_from(verified:&trust::Verified,kind:&str,test:bool,os:[u32;4],current:(Version,u64))->Result<Option<Release>>{
     let mut best=current;let mut result=None;
     for item in verified.catalog["releases"].as_array().context("Der Updatekatalog ist ungültig.")? {
         if item["app_id"]!=APP || item["arch"]!="x64" || item["kind"]!=kind
@@ -146,7 +228,7 @@ fn candidate(verified:&trust::Verified,kind:&str,test:bool,os:[u32;4])->Result<O
     Ok(result)
 }
 fn check(history:&mut History,kind:&str,remote:&Remote)->Result<()> {
-    let verified=trust::refresh(&history.trust,|path|remote.metadata(path))?;
+    let verified=remote.catalog(&history.trust)?;
     let prefs=history.editions.entry(kind.into()).or_default();
     let found=candidate(&verified,kind,prefs.test,windows_version()?)?;
     history.trust=verified.history;prefs.release=found;prefs.last_ok=Some(Utc::now());Ok(())
@@ -231,6 +313,13 @@ pub fn command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Resul
 fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Result<Value>{
     let kind=edition()?;let path=store.root.join("updates/client.json");
     let mut history:History=serde_json::from_value(profile::read_json(&path)?)?;
+    if !history.github_v1 {
+        history.trust=Value::Null;
+        history.github_v1=true;
+        for old in history.editions.values_mut(){
+            *old=Preferences{auto:old.auto,popup:old.popup,test:old.test,..Default::default()};
+        }
+    }
     let prefs=history.editions.entry(kind.into()).or_default();
     match cmd{
         "appUpdateStatus"=>return Ok(status(&store.root,kind,prefs)),
@@ -265,7 +354,7 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
                 let offer=history.editions[kind].release.clone().context("Es steht kein Update bereit.")?;
                 ensure!(args["key"]==offer.key(),"Das angebotene Update hat sich geändert.");
                 if cmd=="appUpdateDownload" {
-                    let response=remote.get(&format!("targets/packages/{}.exe",offer.sha256))?.context("Das Updatepaket ist nicht verfügbar.")?;
+                    let response=remote.package(kind,&offer.version)?;
                     save_download(&store.root,kind,&mut history,&offer,response.into_reader(),progress)?;
                 } else {
                     ensure!(!store.access.status().locked,"Die App ist gesperrt.");
@@ -301,11 +390,11 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
     }
     #[test]
     fn proxy_exceptions_match_the_update_host_and_https_port() {
-        for list in ["*", "localhost, .Sioni.DE", "updates.sioni.de:443", "*.sioni.de"] {
-            assert!(bypass_https_proxy(list, "updates.sioni.de"));
+        for list in ["*", "localhost, .GitHubUserContent.com", "raw.githubusercontent.com:443", "*.githubusercontent.com"] {
+            assert!(bypass_https_proxy(list, "raw.githubusercontent.com"));
         }
-        for list in ["", "tes.sioni.de", "updates.sioni.de:80", "not-sioni.de"] {
-            assert!(!bypass_https_proxy(list, "updates.sioni.de"));
+        for list in ["", "tes.githubusercontent.com", "raw.githubusercontent.com:80", "not-githubusercontent.com"] {
+            assert!(!bypass_https_proxy(list, "raw.githubusercontent.com"));
         }
     }
     #[test] fn versions_editions_and_verified_downloads(){
@@ -394,7 +483,7 @@ mod saved_settings_tests {
         let store = Store::open(directory.path())?;
         let kind = edition()?;
         let path = store.root.join("updates/client.json");
-        profile::write_json(&path, &json!({kind: prefs}))?;
+        profile::write_json(&path, &json!({"github_v1":true,kind: prefs}))?;
         let reopened = Store::open(directory.path())?;
         let status = online_command(&reopened, "appUpdateStatus", &Value::Null, &|_|{})?;
         assert_eq!(status["errorDetail"], "Der Update-Server meldet HTTP 503.");

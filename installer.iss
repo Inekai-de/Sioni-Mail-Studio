@@ -1,7 +1,7 @@
 ﻿#ifndef BuildDir
   #define BuildDir "Programm"
 #endif
-#define FileVersion "2.3.1.0"
+#define FileVersion "2.3.2.0"
 #define WebViewFullName "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 #define WebViewManifest AddBackslash(SourcePath) + "assets\webview2-standalone.ini"
 #define WebViewFullURL ReadIni(WebViewManifest, "x64", "url", "")
@@ -23,8 +23,8 @@ AppVersion={#DisplayVersion}
 AppVerName=Sioni Mail Studio {#DisplayVersion}
 AppPublisher=Sioni
 AppCopyright=© 2026 by Chris Dimperl
-AppPublisherURL=https://sioni.de
-AppSupportURL=https://sioni.de
+AppPublisherURL=https://github.com/Inekai-de/Sioni-Mail-Studio
+AppSupportURL=https://github.com/Inekai-de/Sioni-Mail-Studio
 AppComments=E-Mails, Kalender und Kontakte im Sioni-Design
 #ifdef PortableUpdate
 DefaultDirName={code:PortableDefaultDir}
