@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+
+PackageIdentifier: Sioni.MailStudio
+PackageVersion: 2.3.2
+InstallerType: inno
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe
+  InstallerSha256: 1EA11DC1CE135ABF18AA6D169C564AA511D901F28619D8264EDD8F934A182584
+ManifestType: installer
+ManifestVersion: 1.12.0

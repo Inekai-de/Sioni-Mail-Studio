@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultlocale.1.12.0.schema.json
+
+PackageIdentifier: Sioni.MailStudio
+PackageVersion: 2.3.2
+PackageLocale: en-US
+Publisher: Sioni
+PublisherUrl: https://sioni.de/
+PackageName: Sioni Mail Studio
+PackageUrl: https://github.com/Inekai-de/Sioni-Mail-Studio
+License: MIT
+LicenseUrl: https://github.com/Inekai-de/Sioni-Mail-Studio/blob/main/LICENSE
+ShortDescription: Manage IMAP and POP3 mail, calendars, tasks and contacts on Windows.
+ReleaseNotesUrl: https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

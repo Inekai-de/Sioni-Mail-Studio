@@ -1,8 +1,15 @@
 # Sioni Mail Studio
 
+**Deutsch** · [English](README.en.md)
+
+**[Installer herunterladen (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Portable_x64.zip)** · [Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/SHA256SUMS.txt)
+
+[![Version 2.3.2](https://img.shields.io/badge/Version-2.3.2-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Sprachen](https://img.shields.io/badge/Sprachen-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
+
 Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer, Kalender, Kontakte, Anhänge, Aufgaben und Notizen in einem Fenster zusammen. Entwickelt in Rust, ohne KI-Funktionen.
 
-**[Version 2.3.2 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
+**6 Oberflächensprachen**  
+Deutsch · English · Español · Français · Italiano · Português
 
 ![Posteingang mit zwei Konten, farbigen Favoriten und geöffneter Nachricht](screenshots/posteingang.png)
 
@@ -61,3 +68,9 @@ Der Git-Bestand zeigt den Anwendungscode. Zum Bauen das **vollständige Quellpak
 Sioni Mail Studio ist ein kostenloses Privatprojekt von Chris Dimperl. Für den eigenen Code und die eigene Dokumentation gilt die [MIT-Lizenz](LICENSE). [Drittkomponenten](THIRD_PARTY_NOTICES.md) behalten ihre jeweiligen Lizenzen. Zwingende gesetzliche Rechte bleiben unberührt.
 
 Für Fehlerberichte bitte Windows-Version, Sioni-Version und Schritte zum Nachstellen angeben. Persönliche Informationen vor dem Hochladen entfernen. Für Sicherheitsmeldungen gelten die [Hinweise zur vertraulichen Meldung](SECURITY.md).
+
+**[Version 2.3.2 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
+
+## Mehr von Sioni
+
+[Sioni](https://sioni.de/) · [Forum](https://forum.sioni.de/) · [Sioni Windows Toolkit Pro](https://github.com/Inekai-de/Sioni-Windows-Toolkit-Pro) · [Sioni Song Studio](https://github.com/Inekai-de/Sioni-Song-Studio)

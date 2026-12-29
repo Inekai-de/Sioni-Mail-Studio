@@ -1,0 +1,59 @@
+# Sioni Mail Studio
+
+[Deutsch](README.md) · **English**
+
+**[Download installer (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Portable_x64.zip)** · [Source package](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/SHA256SUMS.txt)
+
+[![Version 2.3.2](https://img.shields.io/badge/Version-2.3.2-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.3.2) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Languages](https://img.shields.io/badge/Languages-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
+
+Manage several IMAP and POP3 accounts, calendars, contacts, attachments, tasks and notes in a single Windows app. Sioni Mail Studio is a free email client written in Rust, without AI features.
+
+**6 interface languages**  
+Deutsch · English · Español · Français · Italiano · Português
+
+![Two inboxes, colour-coded favourites and an open message](screenshots/posteingang.png)
+
+## Install or update
+
+- **Installer** installs Mail Studio or updates an existing installation. Microsoft Edge WebView2 is required.
+- **Portable ZIP** is for a new portable installation. Extract everything into a writable folder and run `SioniMailStudio.exe`.
+- **[Portable update](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.3.2/Sioni_Mail_Studio_2.3.2_Portable_Update_x64.exe)** updates an existing portable folder. Back up your entire profile and check that you can restore it first.
+
+The Windows packages are unsigned. The installer was tested under Wine. Testing on Windows 11 with WebView2 and antivirus software is still pending.
+
+## Everyday use
+
+Filter unread mail, highlight senders and keep favourites separate from the current selection. Search for attachments by filename or sender, then narrow the results by file type, date, size or account.
+
+![Attachment search and filters](screenshots/anhaenge.png)
+
+Double-click an event in the month view to edit it. For irregular meetings you can add individual follow-up dates. Create tasks from messages, manage contacts and keep private notes alongside your inbox.
+
+![Monthly calendar and daily agenda](screenshots/kalender.png)
+
+<details>
+<summary>Edit an appointment</summary>
+
+![Appointment details](screenshots/termin.png)
+
+</details>
+
+## Updates
+
+Under **Settings → General → Updates**, choose **Check now**. Versions 2.3.1 and earlier require a one-time manual upgrade. Later updates use the signed GitHub catalog. The app checks the metadata, size and SHA-256 digest. Download and installation each require confirmation. Startup checks are optional.
+
+![Manual update check and preferences](screenshots/updates.png)
+
+Screenshots use fictional data in a Chromium test environment.
+
+## Build and support
+
+Download the full source package above. It includes local Cargo packages, images, PDF.js, licenses and Windows runtime files missing from GitHub’s automatically generated archives. Install Rust for `x86_64-pc-windows-msvc`, Visual Studio C++ Build Tools, the Windows SDK and Inno Setup 7 for the installer. Extract the package, apply any changes to `src` or `ui`, then run `make_onedir.cmd` or `make_installer.cmd` beside `Cargo.toml`.
+
+Chris Dimperl maintains this personal project. Original code and documentation use the [MIT license](LICENSE). [Third-party components](THIRD_PARTY_NOTICES.md) retain their licenses. Include Windows and app versions and steps to reproduce when reporting bugs. Remove personal data and [report security issues privately](SECURITY.md).
+
+[Getting started in German](ERSTE_SCHRITTE.md) · [Change log](CHANGELOG.md)
+
+## More from Sioni
+
+[Sioni](https://sioni.de/) · [Forum](https://forum.sioni.de/) · [Sioni Windows Toolkit Pro](https://github.com/Inekai-de/Sioni-Windows-Toolkit-Pro) · [Sioni Song Studio](https://github.com/Inekai-de/Sioni-Song-Studio)
