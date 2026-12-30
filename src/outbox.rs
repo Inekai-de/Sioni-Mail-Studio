@@ -90,6 +90,9 @@ pub fn enqueue(store: &Store, form: &Value) -> Result<Value> {
         "INSERT INTO scheduled_mail(message_id,token,due,envelope) VALUES(?,?,?,?)",
         params![id, token, due, json!(envelope).to_string()],
     )?;
+    if n(form,"archive26")>0 {
+        ensure!(tx.execute("INSERT INTO archive_answer26 SELECT ?,m.id,m.filing_revision FROM messages m JOIN folders f ON m.folder_id=f.id WHERE m.id=? AND f.kind='inbox' AND f.trash_root IS NULL AND m.account_id=?",params![id,n(form,"archive26"),account])?==1,"Antwortkonto oder Posteingang hat sich geändert. Bitte ohne Archivierung senden.");
+    }
     crate::invite_policy::reserve(store,&tx,form,&a,id)?;
     tx.execute(
         "UPDATE messages SET recipient=?,cc=?,unread=0,
@@ -174,6 +177,7 @@ pub(crate) fn claim(db: &Connection, now: i64) -> Result<Option<i64>> {
 
 pub(crate) fn accepted(db: &Connection, id: i64, account: i64) -> Result<()> {
     let tx = db.unchecked_transaction()?;
+    let archive:Option<(i64,i64)>=tx.query_row("SELECT original,revision FROM archive_answer26 WHERE sent=?",[id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
     crate::meetings::sent(&tx, id)?;
     crate::invite_policy::accepted(&tx,id,account)?;
     crate::report_log::accepted(&tx,id)?;
@@ -195,6 +199,17 @@ pub(crate) fn accepted(db: &Connection, id: i64, account: i64) -> Result<()> {
     let extra=store::setting(&tx,&format!("draft_extra_{id}"),json!({}))?;
     if !s(&extra,"reply_due").is_empty(){crate::conversations::set_watch(&tx,id,s(&extra,"reply_due"))?;}
     tx.commit()?;
+    // The accepted message is final. A filing failure must never retry SMTP.
+    if let Some((mid,revision))=archive {
+        let file=||->Result<()>{
+            let tx=db.unchecked_transaction()?;
+            ensure!(tx.query_row("SELECT EXISTS(SELECT 1 FROM messages m JOIN folders f ON f.id=m.folder_id WHERE m.id=? AND m.account_id=? AND m.filing_revision=? AND f.kind='inbox' AND f.trash_root IS NULL)",params![mid,account,revision],|r|r.get::<_,bool>(0))?,"Original wurde verschoben.");
+            let target=store::folder(&tx,Some(account),"Archiv","archive",None)?;
+            store::action_with_read_origin(&tx,mid,"move",&json!(target),"rule")?;
+            tx.commit()?;Ok(())
+        };
+        if file().is_err(){let _=set(db,"filing_failed26",&json!(mid));}
+    }
     Ok(())
 }
 
@@ -314,4 +329,34 @@ pub(crate) fn dispatch_with_credentials(
             Ok(json!({"id":id,"error":note}))
         }
     }
+}
+
+#[test]
+fn archive26_only_after_acceptance() -> Result<()> {
+    let dir=tempfile::tempdir()?;
+    let st=Store::open(dir.path())?;
+    let db=st.db()?;
+    db.execute("INSERT INTO accounts(id,email) VALUES(1,'qa@example.org')",[])?;
+    let inbox=store::folder(&db,Some(1),"Posteingang","inbox",None)?;
+    let drafts=store::folder(&db,Some(1),"Entwürfe","drafts",None)?;
+    for (i,action) in ["cancel","failed","accepted","changed"].iter().enumerate(){
+        let mid=i as i64+1;let reply=mid+10;
+        db.execute("INSERT INTO messages(id,account_id,folder_id,source_key) VALUES(?,1,?,?), (?,1,?,?)",params![mid,inbox,mid.to_string(),reply,drafts,reply.to_string()])?;
+        db.execute("INSERT INTO scheduled_mail(message_id,token,due,envelope) VALUES(?,?,1,'[]')",params![reply,action])?;
+        db.execute("INSERT INTO archive_answer26 SELECT ?,id,filing_revision FROM messages WHERE id=?",params![reply,mid])?;
+        let location=||db.query_row("SELECT f.kind FROM messages m JOIN folders f ON m.folder_id=f.id WHERE m.id=?",[mid],|r|r.get::<_,String>(0));
+        assert_eq!(location()?,"inbox");
+        match *action{
+            "cancel"=>change(&db,reply,"cancel",0)?,
+            "failed"=>{db.execute("UPDATE scheduled_mail SET state='failed' WHERE message_id=?",[reply])?;},
+            _=>{
+                db.execute("UPDATE scheduled_mail SET state='sending' WHERE message_id=?",[reply])?;
+                if *action=="changed"{db.execute("UPDATE messages SET filing_revision=filing_revision+1 WHERE id=?",[mid])?;}
+                accepted(&db,reply,1)?;
+                assert_eq!(db.query_row("SELECT count(*) FROM scheduled_mail WHERE message_id=?",[reply],|r|r.get::<_,i64>(0))?,0);
+            }
+        }
+        assert_eq!(location()?,if *action=="accepted"{"archive"}else{"inbox"});
+    }
+    Ok(())
 }

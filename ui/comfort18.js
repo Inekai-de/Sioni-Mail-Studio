@@ -155,11 +155,18 @@ const Comfort18=(()=>{
   p.append(el("p",f.filename+" · Bis 64 MiB. Nach Bestätigung wird eine separate Kopie in OneDrive gespeichert. Jeder in der Organisation mit dem Link kann sie lesen. Ablauf in Tagen (1–30)."),days);
   modal("Anhang als Link",p,async()=>{
    const auth=await WorkGraph.args("files");if(!auth)return false;
+   const mailbox=state.accounts.find(x=>x.id===+auth.account)?.email||"";
+   const domain=mailbox.split("@").pop().toLowerCase();
+   function restricted26(){
+     const targets=["to","cc","bcc"].flatMap(k=>document.querySelector("#c-"+k)?.value.split(/[;,]/)||[]).filter(s=>s.trim());
+     return !domain||!targets.length||targets.some(t=>t.match(/@([^<>\s,;]+)>?\s*$/)?.[1]?.toLowerCase()!==domain);
+   }
+   if(restricted26())throw Error("Organisationslink nicht eingefügt. Externe oder unklare Empfänger könnten keinen Zugriff haben. Bitte die Datei als Anhang senden.");
    if(!await Planning133.confirmText("Datei hochladen",f.filename+" · "+account(auth.account)+" · Nur für die Organisation. Externe Empfänger können den Link möglicherweise nicht öffnen. · "+days.value+" Tage","Hochladen und freigeben"))return false;
    const r=await call("planning133",{...auth,op:"upload18",confirmed:true,path:f.path,days:+days.value});
    const key18=key("links"),list=JSON.parse(localStorage.getItem(key18)||"[]");
    list.push({...auth,item:r.item,permission:r.permission,name:f.filename,expires:r.expires});localStorage.setItem(key18,JSON.stringify(list));
-   if(await Planning133.confirmText("Link einfügen",r.url+" · Ablauf laut Server: "+(r.expires||"nicht bestätigt")+" · Anhang durch Link ersetzen? Abbrechen behält die Datei. Widerruf unter Postfachkomfort.","Ersetzen"))insert(r.url)
+   if(!restricted26()&&await Planning133.confirmText("Link einfügen",r.url+" · Ablauf laut Server: "+(r.expires||"nicht bestätigt")+" · Anhang durch Link ersetzen? Abbrechen behält die Datei. Widerruf unter Postfachkomfort.","Ersetzen"))insert(r.url)
   },"Freigabe prüfen")
  }
  function links(){

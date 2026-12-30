@@ -47,18 +47,35 @@ const Planning133=(()=>{
     if(!key)throw Error(tr("Bitte die Kalenderregeln prüfen."));return key;
   }
   function zone(days,ruler,head,whole,body,lo){
-    const zones=[...new Set([config().zone,config().third].filter(Boolean))];if(!zones.length)return;
+    const all=[...new Set([config().zone,config().third].filter(Boolean))];if(!all.length)return;
+    const compact=all.length>1&&window.innerWidth<1440;
+    let index=0;
+    function draw26(){
+    ruler.querySelectorAll(".extra26").forEach(e=>e.remove());
+    const zones=compact?[all[index]]:all;
+
     for(const z of [...zones].reverse()){
     let fmt;
     try{fmt=new Intl.DateTimeFormat("de-DE",{timeZone:z,hour:"2-digit",minute:"2-digit"});}catch{return;}
     for(const section of [head,whole,body])section.style.gridTemplateColumns=(zones.length===2?"174":"115")+"px repeat(var(--columns), minmax(0,1fr))";
     const title=head.firstElementChild;title.title=zones.join(" / ");title.textContent=zones.map(v=>config().names?.[v]||v.split("/").pop().replaceAll("_"," ")).join(" · ");title.style.cssText="overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
     [...ruler.children].forEach((t,i)=>{
-      const list=days.map(d=>fmt.format(new Date(d.getFullYear(),d.getMonth(),d.getDate(),lo+i)));
+      const date=new Intl.DateTimeFormat("sv-SE",{timeZone:z,year:"numeric",month:"2-digit",day:"2-digit"});
+      const list=days.map(d=>{
+        const local=new Date(d.getFullYear(),d.getMonth(),d.getDate(),lo+i),there=date.format(local),here=Planner.iso(d);
+        return fmt.format(local)+(there>here?"⁺¹":there<here?"⁻¹":"");
+      });
       const extra=el("span",list[0]+(new Set(list).size>1?"*":""),"muted");
-      extra.style.float="left";extra.title=z+"\n"+days.map((d,j)=>Planner.iso(d)+" · "+list[j]).join("\n");
+      extra.classList.add("extra26");extra.style.float="left";extra.title=z+"\n"+days.map((d,j)=>Planner.iso(d)+" · "+list[j]).join("\n");
       extra.style.marginRight="5px";t.prepend(extra);
     });
+    }
+    }
+    draw26();
+    if(compact){
+      const title=head.firstElementChild;title.tabIndex=0;title.setAttribute("role","button");title.style.cursor="pointer";
+      title.onclick=()=>{index=1-index;draw26()};
+      title.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();title.click()}};
     }
   }
   let holds=[];

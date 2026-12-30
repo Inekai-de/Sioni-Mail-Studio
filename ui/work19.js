@@ -148,7 +148,18 @@ const Work19=(()=>{
        }catch(e){showError(e)}
      }
    }
-   if(area.children.length)head.append(area)
+   if(area.children.length){
+     const key="side26"+MailList.scope(),shell=head.parentElement;
+     const change=btn("",()=>{save(key,!saved(key,false));place()});
+     area.prepend(change);head.append(area);
+     function place(){
+       const right=saved(key,false),wide=right&&shell.clientWidth>=980;
+       change.textContent=right?"Über der Liste anzeigen":"Rechts daneben anzeigen";
+       shell.classList.toggle("right26",wide);area.classList.add("area26");
+       const target=wide?shell:head;if(area.parentElement!==target)target.append(area)
+     }
+     place();const observer=new ResizeObserver(()=>shell.isConnected?place():observer.disconnect());observer.observe(shell)
+   }
  }
  function usage24(id){return saved("sets",[]).filter(s=>s.items.some(v=>v.id===id)).map(s=>s.title).concat(saved("home24",[]).includes(id)?["Posteingang"]:[])}
  function replace24(id,other){

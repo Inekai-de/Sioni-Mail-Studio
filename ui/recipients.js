@@ -89,7 +89,9 @@ const RecipientPicker = (() => {
       const already=used(input,part);
       // Keep the directory order within each rank. Only nine suggestions are displayed.
       const ranks = [[], [], [], []];
+      const hidden26=new Set(JSON.parse(localStorage.getItem("skip26:"+state.root)||"[]"));
       for (const contact of contacts) {
+        if(hidden26.has(contact.email.toLowerCase()))continue;
         const rank = score(contact, term);
         if (rank < ranks.length && ranks[rank].length < 9 && !already.has(contact.email.toLowerCase())) {
           ranks[rank].push(contact);
@@ -110,6 +112,12 @@ const RecipientPicker = (() => {
         mail.textContent=c.isGroup ? tr("Kontaktliste · ")+c.members.length : c.email;
         row.append(name); if(name.textContent!==mail.textContent)row.append(mail);
         row.onpointerdown=e=>e.preventDefault();
+        if(!c.isGroup){
+          const hide=ib("Nicht mehr vorschlagen","close",()=>{});
+          hide.onpointerdown=e=>e.preventDefault();
+          hide.onclick=e=>{e.stopPropagation();hidden26.add(c.email.toLowerCase());localStorage.setItem("skip26:"+state.root,JSON.stringify([...hidden26]));update(showAll)};
+          row.append(hide);
+        }
         row.onclick=()=>choose(i); list.append(row);
       }
       highlight(0);

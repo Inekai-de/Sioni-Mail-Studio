@@ -236,3 +236,64 @@ pub fn migrate(db:&Connection)->Result<()>{
     Ok(())
 }
 
+
+pub(crate) fn merge26(db:&mut Connection,a:&Value)->Result<Value>{
+    use rusqlite::params;
+    let tx=db.transaction()?;
+    let card=|id:i64|store::one(&tx,"SELECT * FROM contacts WHERE id=?",[id]);
+    let links=|id:i64|store::rows(&tx,"SELECT * FROM contact_list_links WHERE contact=? ORDER BY list_id,email",[id]);
+    let prior=tx.query_row("SELECT snapshot FROM merge_history26 WHERE id=1",[],|r|r.get::<_,String>(0)).ok();
+    let local=|id:i64|->Result<bool>{Ok(tx.query_row("SELECT EXISTS(SELECT 1 FROM contacts WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='contacts' AND item=?1) AND NOT EXISTS(SELECT 1 FROM org_people WHERE contact=?1))",[id],|r|r.get(0))?)};
+    match s(a,"merge26"){
+        "preview"=>{
+            let mut people=store::rows(&tx,"SELECT id,name,email,phone,contact_details,company,birthday,notes,raw_vcard FROM contacts c WHERE NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='contacts' AND item=c.id) AND NOT EXISTS(SELECT 1 FROM org_people WHERE contact=c.id)",[])?;
+            for v in &mut people{expand(v);v.as_object_mut().unwrap().remove("raw_vcard");v.as_object_mut().unwrap().remove("contact_details");}
+            return Ok(json!({"people":people,"undo":prior.is_some()}))
+        },
+        "undo"=>{
+            let snap:Value=serde_json::from_str(&prior.context("Keine Zusammenführung.")?)?;
+            let first=n(&snap["a"],"id");let second=n(&snap["b"],"id");
+            ensure!(local(first)?&&card(first)?==snap["after"]&&json!(links(first)?)==snap["linked"],"Kontakt oder Listen wurden seither geändert.");
+            for key in ["a","b"]{
+                let v=&snap[key];
+                let op=if key=="a"{"UPDATE contacts SET name=?1,email=?2,phone=?3,company=?4,notes=?5,contact_details=?6,birthday=?7,raw_vcard=?8,photo_key=?9,source_key=?10,metadata=?11 WHERE id=?12"}else{"INSERT INTO contacts(name,email,phone,company,notes,contact_details,birthday,raw_vcard,photo_key,source_key,metadata,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"};
+                tx.execute(op,params![s(v,"name"),s(v,"email"),s(v,"phone"),s(v,"company"),s(v,"notes"),s(v,"contact_details"),s(v,"birthday"),s(v,"raw_vcard"),s(v,"photo_key"),v["source_key"].as_str(),s(v,"metadata"),n(v,"id")])?;
+            }
+            for l in snap["old"].as_array().context("Listen fehlen")?{
+                tx.execute("UPDATE contact_list_links SET contact=?,slot=? WHERE list_id=? AND email=?",params![n(l,"contact"),s(l,"slot"),n(l,"list_id"),s(l,"email")])?;
+            }
+            ensure!(second!=first,"Ungültige Kontakte");
+            tx.execute("DELETE FROM merge_history26",[])?;
+        },
+        "apply"=>{
+            let (i,j)=(n(a,"left"),n(a,"right"));
+            ensure!(i!=j&&local(i)?&&local(j)?,"Nur zwei lokale Kontakte auswählen.");
+            let (first,second)=(card(i)?,card(j)?);
+            let mut left=first.clone();let mut right=second.clone();expand(&mut left);expand(&mut right);
+            for (p,key) in [(&left,"a"),(&right,"b")]{
+                ensure!(a[key].as_object().context("Vorschau fehlt")?.iter().all(|(k,v)|p.get(k)==Some(v)),"Kontakte geändert. Vorschau erneut öffnen.");
+            }
+            let mut emails=addresses(&left);emails.extend(addresses(&right));
+            for p in [&left,&right]{if !s(p,"email").is_empty(){emails.push(s(p,"email").to_owned())}}
+            let mut patch=json!({"id":i,"other_emails":emails});
+            for key in ["name","company","birthday","notes","phone","mobile","work_phone","home_email","work_email","department","title","street","city","zip","country"]{
+                let val=if a["choose"][key]==true{&right}else{&left};
+                if val.get(key).is_some(){patch[key]=val[key].clone();}
+            }
+            let mut old=links(i)?;old.extend(links(j)?);
+            crate::organizer::save(&tx,"contacts",&patch)?;
+            let after=card(i)?;let mut v=after.clone();expand(&mut v);
+            let all=addresses(&v);
+            for l in &old{
+                let email=s(l,"email");
+                ensure!(all.iter().any(|e|e.eq_ignore_ascii_case(email)),"Verknüpfte Adresse fehlt.");
+                let slot=if s(&v,"home_email").eq_ignore_ascii_case(email){"home"}else if s(&v,"work_email").eq_ignore_ascii_case(email){"work"}else{"other"};
+                tx.execute("UPDATE contact_list_links SET contact=?,slot=? WHERE list_id=? AND email=?",params![i,slot,n(l,"list_id"),email])?;
+            }
+            tx.execute("DELETE FROM contacts WHERE id=?",[j])?;
+            tx.execute("INSERT OR REPLACE INTO merge_history26 VALUES(1,?)",[json!({"a":first,"b":second,"old":old,"after":after,"linked":links(i)?}).to_string()])?;
+        },
+        _=>anyhow::bail!("Ungültiger Vorgang"),
+    }
+    tx.commit()?;Ok(true.into())
+}

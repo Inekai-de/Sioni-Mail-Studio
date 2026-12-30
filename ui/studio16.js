@@ -448,7 +448,7 @@ const Studio16 = (() => {
         "Ablage",
         [
           ["archive", "Archiv"],
-          ["year", "Jahr"],
+          ["year", "Jahr"],["month","Jahr / Monat"],
           ["sender", "Absender"],
           ["domain", "Domain"],
         ],
@@ -500,6 +500,12 @@ const Studio16 = (() => {
         "small",
         "Ungelesene, markierte und angeheftete Mails sowie offene Wiedervorlagen bleiben geschützt. Automatik erfordert denselben UNC-Ordner auf beiden Geräten. Das lokale Jahresarchiv kopiert vollständige Mails ins Profil. Fehlende Originale zuerst offline laden.",
       ),
+      btn("90, 180 und 365 Tage vergleichen",async()=>{
+        const result=await api("compare26",read()),grid=el("div");
+        grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px";
+        for(const x of result){const col=el("div");col.append(el("strong",x.days+" Tage"),el("p",x.total+" Mails"),el("p","Lokal ≈ "+size(x.local)),el("p","Server ≈ "+size(x.server)));grid.append(col)}
+        preview.replaceChildren(grid,el("small","Volumen nach Schutzregeln. Archivieren im selben Postfach gibt keinen Serverplatz frei."))
+      }),
       btn("Vorschau", async () => {
         const v = read(),
           plan = await api("plan", v);
@@ -522,7 +528,7 @@ const Studio16 = (() => {
           preview.append(
             el(
               "span",
-              m.date.slice(0, 10) + " · " + m.sender + " · " + m.subject,
+              (v.mode==="month"?"Archiv / "+m.date.slice(0,7).replace("-"," / ")+" · ":"")+m.date.slice(0, 10) + " · " + m.sender + " · " + m.subject,
             ),
           );
       }),

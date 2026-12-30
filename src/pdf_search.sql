@@ -1,5 +1,6 @@
 CREATE INDEX IF NOT EXISTS recent_files16 ON messages(date DESC,id DESC) WHERE body_state='full';
 CREATE INDEX IF NOT EXISTS message_attachment_lookup ON attachments(message_id);
+CREATE TABLE IF NOT EXISTS pdf_problem26(attachment INTEGER PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS pdf_search_queue (
     attachment INTEGER PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
     available INTEGER NOT NULL DEFAULT 0, token TEXT NOT NULL DEFAULT '',

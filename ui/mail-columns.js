@@ -270,7 +270,7 @@ const MailColumns = (() => {
 const Views139=(()=>{
   const columns={star:"Favorit",attachment:"Anhang",from:"Von",subject:"Betreff",category:"Kategorie",date:"Datum",size:"Größe",recipient:"Empfänger",account:"Postfach",folder:"Ordner",priority:"Priorität",follow:"Nachverfolgung",received:"Erhalten am",sent:"Gesendet am",files:"Anzahl Anhänge",answer:"Antwortstatus",read:"Lesestatus",reminder:"Erinnerung"};
   const extra=["recipient","account","folder","priority","follow","received","sent","files","answer","read","reminder"];
-  const groups={none:"Ohne Gruppierung",date:"Datum",year:"Jahr",sender:"Absender",category:"Kategorie",account:"Postfach",size:"Größe"};
+  const groups={read26:"Ungelesene zuerst",none:"Ohne Gruppierung",date:"Datum",year:"Jahr",sender:"Absender",category:"Kategorie",account:"Postfach",size:"Größe"};
   const sorts={newest:"Datum ↓",oldest:"Datum ↑",sender:"Von ↑",sender_desc:"Von ↓",subject:"Betreff ↑",subject_desc:"Betreff ↓",size:"Größe ↓",size_asc:"Größe ↑",category:"Kategorie ↑",category_desc:"Kategorie ↓",favorite:"Favorit ↓",favorite_asc:"Favorit ↑",attachment:"Anhang ↓",attachment_asc:"Anhang ↑"};
   const node=(type,value="")=>Object.assign(document.createElement(type),{textContent:value});
   const uid=()=>crypto.randomUUID?.()||Date.now()+"-"+Math.random();
@@ -281,7 +281,7 @@ const Views139=(()=>{
   const preset=()=>data().saved?.find(p=>p.id===assigned());
   const current=()=>data().local?.[scope()]||preset()?.view;
   const group=()=>current()?.group;
-  const custom=()=>["year","sender","category","account","size"].includes(group())||!!current()?.sub14;
+  const custom=()=>["read26","year","sender","category","account","size"].includes(group())||!!current()?.sub14;
   const identity=()=>JSON.stringify([scope(),assigned()||"",group()||"date"]);
   const fold=()=>data().fold?.[identity()];
   const positions=new Map();
@@ -317,6 +317,7 @@ const Views139=(()=>{
     if(id===identity())return MailList.refold();
   }
   function title(g,field=group()){
+    if(field==="read26")return tr(g.label139==="0"?"Ungelesen":"Gelesen");
     if(field==="account")return state.accounts.find(a=>String(a.id)===g.label139)?.email||tr("Lokale Ordner");
     if(field==="size")return ["< 100 KB","100 KB – < 1 MB","1 MB – < 10 MB","≥ 10 MB"][+g.label139];
     return g.label139||tr("Ohne Kategorie");

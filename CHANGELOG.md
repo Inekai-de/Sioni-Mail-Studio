@@ -1,3 +1,13 @@
+# Sioni Mail Studio 2.6
+
+- In der Nachrichtenliste über das Kästchen am Datum einen Abschnitt auswählen. Das Menü neben „Alle auswählen“ trennt geladene Nachrichten und alle Treffer. Die Gruppierung „Ungelesene zuerst“ lässt sich je Ansicht wählen.
+- Eigene Empfängeradressen einschließlich Aliasen über die Suche eingrenzen. Über das Kontaktsymbol nach bekannten Absendern filtern. „Warum diese Farbe?“ erklärt die Reihenfolge der Regeln.
+- Bei Antworten aus dem Posteingang optional nach erfolgreichem Versand archivieren. Große Dateien nur nach Bestätigung als Organisationslink teilen.
+- Unterhaltungen chronologisch als Text drucken oder eine Mail mit lokalen PDF-Anlagen ausgeben. Die Druckvorschau bietet auch die PDF-Ausgabe. Unter Anhänge lässt sich der Suchfortschritt prüfen.
+- Lokale Kontaktkarten vergleichen und zusammenführen. Der letzte Schritt lässt sich zurücknehmen, solange die zusammengeführte Karte und ihre Listen unverändert sind.
+- Im Kalender zusätzliche Zeitzonen und Abfahrtserinnerungen nutzen. Pflichtzusagen und neue Stimmen prüfen. Aufgaben für heute auswählen oder alle zwei Wochen bzw. drei Monate wiederholen.
+- Archivordner nach Monaten und eine Volumenvorschau für 90, 180 und 365 Tage. Das Verschieben innerhalb eines Kontos reduziert das Postfachvolumen nicht.
+
 # Sioni Mail Studio 2.5.1
 
 - Umschaltklick markiert den Bereich zwischen der Ausgangsmail und dem angeklickten Ziel. Ein weiterer Umschaltklick verkleinert oder erweitert diesen Bereich.

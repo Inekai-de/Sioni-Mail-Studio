@@ -274,5 +274,17 @@ const Organize = (() => {
     }
     modal(tr("Bedingte Formatierung"),panel);
   }
-  return {folderMark,folderAction,pins,managePins,categoryRow,contactInfo,contactFilter,contactMatch,contactActions,styles,paint};
+  function explain(m){
+    const p=node("div","org-style-editor");let active=true;
+    rules().forEach((r,i)=>{
+      if(!test(r,m))return;
+      const b=button((active?"Aktiv":"Ebenfalls passend")+" · "+(i+1)+". "+r.name+" · Bearbeiten","edit",()=>styleEditor(i));
+      b.style.borderLeft="5px solid "+r.color;p.append(b);active=false;
+    });
+    if(active)p.append(node("p","","Keine passende Formatierungsregel."));
+    const note=node("p","",m.favorite_name?"Mail-Favorit · "+m.favorite_name:"Keine Favoritenfarbe");
+    if(color(m.favorite_color))note.style.borderLeft="5px solid "+m.favorite_color;
+    p.append(note,button("Reihenfolge bearbeiten","edit",styles));modal("Warum diese Farbe?",p)
+  }
+  return {explain,folderMark,folderAction,pins,managePins,categoryRow,contactInfo,contactFilter,contactMatch,contactActions,styles,paint};
 })();

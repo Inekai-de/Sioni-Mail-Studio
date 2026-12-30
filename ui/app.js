@@ -943,6 +943,14 @@ function mail() {
     button(I18n.translate("Sortieren"),"sort",MailList.compactSort,"compact-sort"),
     ib(I18n.translate("Nachrichtenansicht und Sortierung"), "sort", MailTools.sortMenu),
   );
+  if(state.tab!=="spam"){
+    const people=ib(tr("Von Kontakten"),"contacts",()=>{
+      if(state.filters.contacts26)delete state.filters.contacts26;else state.filters.contacts26=true;
+      state.selected=0;return mail()
+    });
+    people.setAttribute("aria-pressed",String(!!state.filters.contacts26));
+    people.classList.toggle("active",!!state.filters.contacts26);$(".tabs").append(people)
+  }
   $(".tabs").append(listTools);
   if (typeof MailFocus!=="undefined") MailFocus.tabs($(".tabs"));
   Deletion.bar();
@@ -1675,6 +1683,7 @@ function messageMenu(m, ids) {
   addGroup(tr("Aufgaben und Erinnerungen"), tasks);
 
   const security = [];
+  if(ids.length===1)security.push([tr("Warum diese Farbe?"),"info",()=>Organize.explain(m)]);
   if(ids.length===1)Daily132.actions(m,security);
   if (ids.length === 1) security.push([tr("Mail prüfen"), "shield", () => ReaderTools.inspectMail(m.id)]);
   if (typeof DispatchRules!=="undefined" && ids.length===1 && !["sent","drafts","outbox"].includes(m.folder_kind))
@@ -1706,6 +1715,8 @@ function messageMenu(m, ids) {
   addGroup(tr("Details und Ausgabe"), [
     [tr("Anhänge der Auswahl speichern"), "download", () => AttachmentPreview.saveMessages(ids)],
     [tr("Original-Kopfzeilen anzeigen"), "file", () => MailTools.headers(m.id)],
+    ...(ids.length===1?[[tr("Unterhaltung drucken …"),"print",()=>MailTools.bundle26(m.id,"thread")],
+      ...(m.has_attachments?[[tr("Mit PDF-Anlagen drucken …"),"print",()=>MailTools.bundle26(m.id,"pdf")]]:[])]:[]),
     [tr("Druckansicht …"), "print", () => call("window", {mode: "print", seed: {id: m.id}})],
     [tr("Als PDF speichern …"), "download", () => call("window", {mode: "print", seed: {id: m.id, action: "pdf"}})],
     ...(ids.length === 1 ? [[tr("E-Mail als EML speichern …"), "download", () => MailDocuments.saveOriginal(m)]] : []),

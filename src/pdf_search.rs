@@ -73,6 +73,20 @@ pub fn pending(db:&Connection,a:&Value)->Result<bool> {
     Ok(db.query_row(&sql,[n(a,"account")],|r|r.get(0))?)
 }
 
+pub fn progress26(db:&mut Connection,a:&Value)->Result<Value>{
+    let id=n(a,"retry26");
+    if id>0{
+        let tx=db.transaction()?;
+        ensure!(tx.execute("DELETE FROM pdf_problem26 WHERE attachment=?",[id])?==1,"Datei bereits geprüft.");
+        tx.execute("DELETE FROM pdf_search_pages WHERE attachment=?",[id])?;
+        tx.execute("INSERT OR REPLACE INTO pdf_search_queue(attachment) VALUES(?)",[id])?;
+        tx.commit()?;
+    }
+    let join=format!(" JOIN attachments a ON a.id=q.attachment JOIN messages m ON m.id=a.message_id JOIN folders f ON f.id=m.folder_id WHERE {VISIBLE}");
+    let count:i64=db.query_row(&format!("SELECT count(*) FROM pdf_search_queue q {join}"),[],|r|r.get(0))?;
+    let issues=rows(db,&format!("SELECT a.id,a.filename,q.reason FROM pdf_problem26 q {join} ORDER BY a.id DESC"),[])?;
+    Ok(json!({"count":count,"issues":issues}))
+}
 pub fn next(store: &Store, db: &mut Connection) -> Result<Value> {
     // Check for work before reserving a write lock on an idle profile.
     let sql=format!("SELECT q.attachment,q.next_page FROM pdf_search_queue q
@@ -88,7 +102,7 @@ pub fn next(store: &Store, db: &mut Connection) -> Result<Value> {
         Ok(mut item) if item["kind"]=="pdf" => Ok(json!({"id":id,"page":page,"token":token,"data":item["data"].take()})),
         // Files held for review or temporarily offline can become available later.
         Ok(item) if item["kind"]!="review" => {db.execute("DELETE FROM pdf_search_queue WHERE attachment=? AND token=?",params![id,token])?;Ok(json!({"again":true}))},
-        _ => {db.execute("UPDATE pdf_search_queue SET available=unixepoch()+86400,token='' WHERE attachment=? AND token=?",params![id,token])?;Ok(json!({"again":true}))},
+        _ => {commit(db,&json!({"id":id,"page":page,"token":token,"done":true,"pages":[],"reason26":"Lesefehler"}))?;Ok(json!({"again":true}))},
     }
 }
 
@@ -107,6 +121,10 @@ pub fn commit(db: &mut Connection, a: &Value) -> Result<Value> {
         }
     }
     if a["done"]==true {
+        let reason=s(a,"reason26");
+        if !reason.is_empty() || !tx.query_row("SELECT EXISTS(SELECT 1 FROM pdf_search_pages WHERE attachment=?)",[id],|r|r.get::<_,bool>(0))?{
+           tx.execute("INSERT OR REPLACE INTO pdf_problem26 VALUES(?,?)",params![id,if reason.is_empty(){"Keine Textebene"}else{reason}])?;
+        }
         tx.execute("DELETE FROM pdf_search_queue WHERE attachment=?",[id])?;
     } else {
         tx.execute("UPDATE pdf_search_queue SET next_page=?,available=unixepoch()+180 WHERE attachment=?",params![start+pages.len() as i64,id])?;

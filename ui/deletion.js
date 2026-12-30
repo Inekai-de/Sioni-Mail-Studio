@@ -45,7 +45,7 @@ const Deletion = (() => {
       }
       row._markup = null;
     }
-    bar();
+    MailList.refresh26();bar();
   }
   function single(id) {
     revision++;
@@ -65,6 +65,15 @@ const Deletion = (() => {
       const a = list.findIndex(m => m.id === start);
       const b = list.findIndex(m => m.id === id);
       if (b < 0) return;
+      const groups=MailList.visible26();
+      if(a>=0&&groups.some(g=>g.rows.length<g.total)){
+        const pos=i=>groups.findIndex(g=>g.rows.includes(list[i]));
+        const left=pos(Math.min(a,b)),right=pos(Math.max(a,b)),token=revision;
+        const gaps=left>=0&&right>left?groups.slice(left,right).filter(g=>g.rows.length<g.total):[];
+        if(gaps.length)confirmBox("Auswahl ergänzen",gaps.reduce((n,g)=>n+g.total-g.rows.length,0)+" weitere Nachrichten im Bereich laden und auswählen?",async()=>{
+          if(token===revision&&await MailList.complete26(gaps)&&token===revision)toggle(id,true,additive)
+        },"Nachladen");
+      }
       if (!additive) state.checked.clear();
       anchor = a < 0 ? id : start;
       const first = a < 0 ? b : Math.min(a,b);
@@ -77,10 +86,20 @@ const Deletion = (() => {
     if (wasSelecting) paintSelection(range ? null : id);
     else drawRows();
   }
-  async function all() {
+  async function day26(key){
+    const group=MailList.visible26().find(g=>g.key===key);if(!group)return;
+    const token=++revision;
+    const remove=group.rows.length===group.total&&group.rows.every(m=>state.checked.has(m.id));
+    if(!await MailList.complete26([group])||token!==revision){MailList.refresh26();return}
+    anchor=0;for(const m of group.rows)if(remove)state.checked.delete(m.id);else state.checked.add(m.id);
+    paintSelection()
+  }
+  async function all(pick26="") {
+    if(typeof pick26!=="string")pick26="";
+
     Reader.cancelAutoRead();
     const token = ++revision, target = $(".rows");
-    const ids = await call("selectionIds", args());
+    const ids = pick26==="loaded"?state.list.map(m=>m.id):await call("selectionIds", {...args(),pick26});
     if (token !== revision || target !== $(".rows")) return;
     const wasSelecting = selecting;
     selecting = true;
@@ -110,7 +129,11 @@ const Deletion = (() => {
       count.setAttribute("role", "status");
       const remove = button(permanent ? I18n.translate("Endgültig löschen") : I18n.translate("Löschen"), "trash",
         () => selected(permanent), "delete-choice");
-      root.append(modeBtn, allBtn, count);
+      const select=document.createElement("select");select.className="selection26";select.ariaLabel="Auswahl nach Status";
+      select.onfocus=()=>select.options[1].text=state.list.length+" geladene Nachrichten";
+      for(const [key,name] of [["","▾"],["loaded","Geladene Nachrichten"],["all","Alle Treffer (auch eingeklappte)"],["unread","Nur ungelesene"],["read","Nur gelesene"],["marked","Nur zur Nachverfolgung"]])select.add(new Option(name,key));
+      select.onchange=wrap(()=>{const v=select.value;select.value="";if(v)return all(v)});
+      root.append(modeBtn, allBtn,select,count);
       if (isSpam) root.append(button(I18n.translate("Kein Spam"), "check", () => spamAction([...state.checked], false), "spam-restore"));
       root.append(button(tr("Auswahl als gelesen markieren"),"mail",()=>markSelectionRead(),"selection-read"));
       const attachments = button(tr("Anhänge speichern"),"download",
@@ -128,7 +151,9 @@ const Deletion = (() => {
     }
     const modeBtn = root.querySelector(".select-mode");
     modeBtn.setAttribute("aria-pressed", String(selecting));
-    root.querySelector(".select-all").hidden = !selecting;
+    root.querySelector(".selection26").hidden=root.querySelector(".select-all").hidden = !selecting;
+    root.querySelector(".select-all").title="Alle Treffer einschließlich eingeklappter Gruppen";
+    root.querySelector(".selection26").options[1].text=state.list.length+" geladene Nachrichten";
     const count = root.querySelector(".selection-count");
     count.hidden = !selecting;
     root.querySelector(".selection-read").hidden=!selecting || !state.checked.size;
@@ -279,6 +304,6 @@ const Deletion = (() => {
     return [[kind === "junk" ? I18n.translate("Spamordner leeren") : I18n.translate("Papierkorb leeren"), "trash",
       () => whole(kind, {owner, folder:aggregate ? 0 : f.id}, f.name)]];
   }
-  return {syncScope, reset, setMode, single, toggle, all, check, bar, selected, restore, readerActions, updateReaderActions, whole, folderChoice,
+  return {day26,syncScope, reset, setMode, single, toggle, all, check, bar, selected, restore, readerActions, updateReaderActions, whole, folderChoice,
     get explicit() { return explicitMode; }, get active() { return selecting; }};
 })();

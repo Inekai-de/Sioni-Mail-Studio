@@ -850,6 +850,7 @@ const Forms = (() => {
       fld(I18n.translate("Suchbegriff"), "sq", edit?(edit.query||edit.text||f.query||""):state.query) +
         fld(I18n.translate("Absender"), "sf", f.from) +
         fld(I18n.translate("Empfänger"), "st", f.to) +
+        '<label class="field">Eigene Adresse<select id="address26">'+[["","Beliebig"],["to","An mich"],["only","Nur an mich"],["cc","Nur Cc"]].map(([k,v])=>'<option value="'+k+'" '+(f.address26===k?"selected":"")+'>'+v+'</option>').join("")+'</select></label>' +
         fld(I18n.translate("Betreff enthält"), "ss", f.subject) +
         fld(I18n.translate("Nachrichtentext enthält"), "sb", f.body) +
         select(I18n.translate("Zeitraum"),"s-period",[[0,I18n.translate("Eigener Zeitraum oder jederzeit")],[7,I18n.translate("Letzte 7 Tage")],[30,I18n.translate("Letzte 30 Tage")],[90,I18n.translate("Letzte 90 Tage")]],f.period_days||0)+
@@ -893,7 +894,7 @@ const Forms = (() => {
         const filter = {
           ...(edit||state.searchActive ? f : MailFavorites.searchFilters(state.kind, f)),
           from: val("sf"),
-          to: val("st"),
+          to: val("st"), address26:val("address26"),
           subject: val("ss"),
           body: val("sb"),
           period_days: Number(val("s-period")),
@@ -3770,6 +3771,7 @@ const Forms = (() => {
     });
     const tool = $("#c-tools");
     const token = crypto.randomUUID();
+    let archive26=false;
     const send = button(I18n.translate("Senden"), "send", () => startSend(), "primary");
     const view = app.querySelector(".compose-view");
     let committed = false, dropping = false;
@@ -3891,9 +3893,9 @@ const Forms = (() => {
           return false;
         }
         const delay = Number(state.prefs.undo_seconds ?? 10);
-        if (due || delay > 0 || data.calendar || (typeof MailFocus!=="undefined" && MailFocus.offline())) {
+        if (archive26 || due || delay > 0 || data.calendar || (typeof MailFocus!=="undefined" && MailFocus.offline())) {
           await call("queueSend", {
-            ...data,
+            ...data, archive26:archive26?seed.id:0,
             token,
             manual_schedule: !!due,
             due: due || Math.floor(Date.now() / 1000) + delay,
@@ -4003,6 +4005,10 @@ const Forms = (() => {
       ]);
     tool.append(
       send,
+      ...(["reply","replyAll"].includes(type)&&m?.folder_kind==="inbox"?[button("Senden und archivieren","archive",async()=>{
+        if(sending||committed)return;archive26=true;
+        try{return await startSend()}finally{archive26=false}
+      })]:[]),
       ib(I18n.translate("Versandoptionen"), "chevron_down", sendOptions),
       MailDocuments.bindReminder(()=>composeForm.reply_due||"",date=>{composeForm.reply_due=date;draftChanged();}),
       MailSecurity.composer(composeForm),

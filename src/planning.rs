@@ -64,9 +64,10 @@ fn next_date(
             }
             Ok(d)
         }
+        "fortnight" => add(current, (((after-current).num_days()/14+1)*14) as u64),
         "weekly" => add(current, (((after - current).num_days() / 7 + 1) * 7) as u64),
-        "monthly" | "yearly" => {
-            let step = if repeat == "yearly" { 12 } else { 1 };
+        "monthly" | "yearly" | "quarterly" => {
+            let step = if repeat == "yearly" { 12 } else if repeat=="quarterly"{3} else { 1 };
             let elapsed = ((after.year() - anchor.year()) * 12 + after.month() as i32
                 - anchor.month() as i32)
                 .max(0) as u32;
@@ -145,7 +146,7 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
     ensure!(
         matches!(
             repeat,
-            "" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly"
+            "" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly" | "quarterly" | "fortnight"
         ),
         "Unbekannte Aufgabenwiederholung."
     );
@@ -720,4 +721,16 @@ mod tests {
         );
         Ok(())
     }
+}
+
+#[test]
+fn intervals26_keep_anchor() -> Result<()> {
+    let date=|y,m,d|NaiveDate::from_ymd_opt(y,m,d).unwrap();
+    let w=date(2026,12,30);
+    assert_eq!(next_date(w,w,"fortnight",w)?,date(2027,1,13));
+    let anchor=date(2023,11,30);
+    let leap=next_date(anchor,anchor,"quarterly",anchor)?;
+    assert_eq!(leap,date(2024,2,29));
+    assert_eq!(next_date(leap,anchor,"quarterly",leap)?,date(2024,5,30));
+    Ok(())
 }

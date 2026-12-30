@@ -214,13 +214,14 @@ pub fn run(
         }
         "reuseAttachments" => crate::attachment_selection::for_compose(store,&db,a)?,
         "reuseAttachment" => crate::pdf_search::reuse(store,&db,a)?,
-        "pdfIndexNext" => crate::pdf_search::next(store,&mut db)?,
+        "pdfIndexNext" => if a["status26"]==true {crate::pdf_search::progress26(&mut db,a)?}else{crate::pdf_search::next(store,&mut db)?},
         "pdfIndexPages" => crate::pdf_search::commit(&mut db,a)?,
         "usualSender" => compose::comfort::usual_sender(&db, a)?.into(),
         "composeDroppedFiles" => compose::comfort::dropped_files(a)?.into(),
         "contactDirectory" => crate::reply_contacts::directory(&db)?.into(),
         "contactLists" => crate::productivity::lists(&db)?.into(),
         "saveContactList" => crate::productivity::save_list(&db, &a["data"])?.into(),
+        "contactListTools" if a["merge26"].is_string()=>crate::contact_details::merge26(&mut db,a)?,
         "contactListTools" => crate::productivity::list_tools(&db,a)?,
         "deleteContactList" => {crate::productivity::delete_list(&db,id)?;Value::Null}
         "inboxCleanup" => crate::inbox_cleanup::command(&mut db, a)?,

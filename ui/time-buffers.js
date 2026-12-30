@@ -67,6 +67,9 @@ const TimeBuffers=(()=>{
       notice=el("section","buffer-notice");
     notice.hidden=true;notice.setAttribute("aria-live","polite");
     detail.append(head,fields,el("small","dialog-detail",tr("Nur in deinem Kalender. Die Uhrzeiten der Einladung bleiben gleich.")));
+    const depart=el("input"),alarm=el("label","check");depart.type="checkbox";
+    depart.checked=!!(item.travel_before||item.preparation)&&item.second_minutes===(item.travel_before||0)+(item.preparation||0);
+    depart.defaultChecked=depart.checked;alarm.append(depart,"Ans Losfahren erinnern · ersetzt die zweite Erinnerung");detail.append(alarm);
     span.after(notice,detail);
     const labels=[tr("Hinfahrt"),tr("Vorbereitung"),tr("Rückfahrt"),tr("Nachbereitung")];
     const controls=keys.map((key,i)=>{
@@ -127,6 +130,11 @@ const TimeBuffers=(()=>{
         return;
       }
       keys.forEach((key,i)=>data[key]=value(i));
+      if(depart.checked){
+        const minutes=data.travel_before+data.preparation;
+        if(!minutes)throw Error("Bitte Hinfahrt oder Vorbereitung eintragen.");
+        data.second_minutes=minutes===data.reminder_minutes?-1:minutes;
+      }else if(depart.defaultChecked)data.second_minutes=-1;
     };
   }
   function split(row,d,dayname,active) {

@@ -21,7 +21,7 @@ const MailDocuments = (() => {
   async function work() {
     if(active)return;
     active=true;
-    let task,nextDelay=45000;
+    let task,nextDelay=45000,fail26;
     try {
       if(AppLock.locked || !document.querySelector("#shell"))return;
       const job=await call("pdfIndexNext");
@@ -29,7 +29,8 @@ const MailDocuments = (() => {
       nextDelay=350;
       if(job.again)return;
       let cursor=job.page;
-      const save=(pages,done)=>call("pdfIndexPages",{id:job.id,token:job.token,page:cursor,pages,done});
+      const save=(pages,done,reason26="")=>call("pdfIndexPages",{id:job.id,token:job.token,page:cursor,pages,done,reason26});
+      fail26=async reason=>{await save([],true,reason);announce()};
       task=await pdfDocument(job.data);
       job.data="";
       // An encrypted PDF never opens a password prompt during background indexing.
@@ -37,11 +38,11 @@ const MailDocuments = (() => {
       let doc;
       try {doc=await Promise.race([task.promise,passwordRequested]);}catch(e){
         if(["PasswordException","InvalidPDFException","UnknownErrorException"].includes(e.name)){
-          await save([],true);return;
+          await fail26(e.name==="PasswordException"?"Kennwortschutz":"Beschädigte PDF");return;
         }
         throw e;
       }
-      if(!doc){await save([],true);return;}
+      if(!doc){await fail26("Kennwortschutz");return;}
       while(cursor<=doc.numPages && !AppLock.locked){
         const pages=[];
         for(let i=cursor;i<=doc.numPages && pages.length<4;i++){
@@ -57,7 +58,7 @@ const MailDocuments = (() => {
             pages.push(text.slice(0,240000).trim());
           }catch(e){
             if(e.name!=="InvalidPDFException" && e.name!=="UnknownErrorException")throw e;
-            pages.push("");
+            await fail26("Seite nicht lesbar");return;
           }finally{page.cleanup();}
         }
         if(AppLock.locked || !(await save(pages,cursor+pages.length>doc.numPages)))return;
@@ -66,7 +67,7 @@ const MailDocuments = (() => {
       }
       if(!doc.numPages)await save([],true);
       announce();
-    }catch(e){nextDelay=15000;}
+    }catch(e){if(fail26&&!AppLock.locked)await fail26("Lesefehler").catch(()=>{});nextDelay=15000;}
     finally{if(task)await task.destroy().catch(()=>{});active=false;start(nextDelay);}
   }
   function excerpt(row){

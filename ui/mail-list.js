@@ -273,7 +273,8 @@ const MailList = (() => {
     body.setAttribute("aria-labelledby",head.id);
     body.setAttribute("aria-multiselectable","true");
     const more = button(I18n.translate("Weitere Nachrichten laden"),"chevron_down",() => nextPage(key, true),"period-more");
-    el.append(head,body,more);
+    const pick=document.createElement("input");pick.type="checkbox";pick.className="period-choice26";
+    pick.onchange=wrap(()=>Deletion.day26(key));el.append(pick,head,body,more);
     return el;
   }
   function render(target, makeRow) {
@@ -292,10 +293,13 @@ const MailList = (() => {
         const el = oldSections.get(key) || newSection(key);
         oldSections.delete(key);
         const leaf=groupHead(group,el);
-        const [head,body,more] = el.children;
+        const [pick,head,body,more] = el.children;
         const label=leaf??(group.label139!==undefined?Views139.title(group):labels[key]);
         head.querySelector(".period-label").textContent=label;
         const expanded = !hidden.has(key);
+        pick.hidden=!Deletion.active||!expanded;
+        pick.ariaLabel=label+" · Gruppe auswählen";pick.dataset.group26=key;
+        check26(pick,group);
         head.setAttribute("aria-expanded",String(expanded));
         head.lastChild.textContent = number.format(total);
         body.hidden = !expanded;
@@ -324,7 +328,22 @@ const MailList = (() => {
       })
       .replace(/\s+/gu, " ").trim();
   }
-  return {scope,refold,adjacent, removeSearchHits, watchPaging, previewText, enabled, columns, currentSort, compactSort, special, boundaries, metadata, render,
+  function check26(box,g){
+    if(box.hidden)return;
+    const count=g.rows.reduce((n,m)=>n+Number(state.checked.has(m.id)),0);
+    box.checked=count===g.total;box.indeterminate=count>0&&!box.checked;
+  }
+  function visible26(){const hidden=closed();return (groups||[]).filter(g=>!hidden.has(g.key)&&!Mail14.hidden(g))}
+  async function complete26(items){
+    for(const g of items)while(g.rows.length<g.total){
+      const size=g.rows.length;
+      if(!visible26().includes(g))return false;
+      await nextPage(g.key,true);if(g.rows.length===size)return false;
+    }
+    return items.every(g=>visible26().includes(g));
+  }
+  function refresh26(){if(!groups)return;const map=new Map(groups.map(g=>[g.key,g]));for(const box of document.querySelectorAll(".rows .period-choice26")){const g=map.get(box.dataset.group26);if(g)check26(box,g)}}
+  return {visible26,complete26,refresh26,scope,refold,adjacent, removeSearchHits, watchPaging, previewText, enabled, columns, currentSort, compactSort, special, boundaries, metadata, render,
     limits() { return {...limits}; },
     groupLimit:()=>groupLimit,
     reset(previous,cap=40) { groupLimit=cap;groups=null; limits=previous || {}; },

@@ -3,7 +3,7 @@
 ## Installation oder Update
 
 1. Lade das Setup und die SHA-256-Liste aus derselben Veröffentlichung herunter.
-2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.5.1_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
+2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.6_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
 3. Sichere ein vorhandenes Profil vollständig und schließe Sioni. Für ein Update verwende den bisherigen Installationsordner.
 4. Öffne nach der Installation zuerst ein Testprofil. Prüfe Posteingang, Kalender und Anhänge, bevor du mit produktiven Daten arbeitest.
 
@@ -39,6 +39,16 @@ Bei der Nachrichtenvorlage mit Anlagen werden lokale Kopien in der Profildatenba
 Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzliche Tage wählen. Einzelne Zeiten und Orte lassen sich anpassen. Für die Abstimmung mindestens zwei Zeiten mit gemeinsamem Ort wählen. Die Umfrage ersetzt die offene Eingabe. Bei eigenen synchronisierten CalDAV-Einzelterminen ohne Teilnehmer im Onlinemodus arbeiten. Netzwerkfehler können Teilerfolge verursachen. Vor erneutem Anlegen den Serverstand prüfen. Microsoft To Do erfordert Schreibrechte, damit du vorhandene Schritte abhaken oder wieder öffnen kannst.
 
 Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.
+
+## Neu in 2.6
+
+- In der Nachrichtenliste über das Kästchen am Datum einen Abschnitt auswählen. Das Menü neben „Alle auswählen“ trennt geladene Nachrichten und alle Treffer. Die Gruppierung „Ungelesene zuerst“ lässt sich je Ansicht wählen.
+- Eigene Empfängeradressen einschließlich Aliasen über die Suche eingrenzen. Über das Kontaktsymbol nach bekannten Absendern filtern. „Warum diese Farbe?“ erklärt die Reihenfolge der Regeln.
+- Bei Antworten aus dem Posteingang optional nach erfolgreichem Versand archivieren. Große Dateien nur nach Bestätigung als Organisationslink teilen.
+- Unterhaltungen chronologisch als Text drucken oder eine Mail mit lokalen PDF-Anlagen ausgeben. Die Druckvorschau bietet auch die PDF-Ausgabe. Unter Anhänge lässt sich der Suchfortschritt prüfen.
+- Lokale Kontaktkarten vergleichen und zusammenführen. Der letzte Schritt lässt sich zurücknehmen, solange die zusammengeführte Karte und ihre Listen unverändert sind.
+- Im Kalender zusätzliche Zeitzonen und Abfahrtserinnerungen nutzen. Pflichtzusagen und neue Stimmen prüfen. Aufgaben für heute auswählen oder alle zwei Wochen bzw. drei Monate wiederholen.
+- Archivordner nach Monaten und eine Volumenvorschau für 90, 180 und 365 Tage. Das Verschieben innerhalb eines Kontos reduziert das Postfachvolumen nicht.
 
 ## Hinweise zu 2.5.1
 

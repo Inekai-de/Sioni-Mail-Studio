@@ -55,7 +55,7 @@ fn summary(db: &Connection) -> Result<Value> {
 fn candidates(db: &Connection, a: &Value) -> Result<Vec<Value>> {
     let days = n(a, "days");
     ensure!((1..=36500).contains(&days), "Alter ungültig");
-    rows(db,"SELECT m.id,m.folder_id,m.subject,m.sender,m.date,m.size,m.filing_revision FROM messages m JOIN folders f ON m.folder_id=f.id
+    rows(db,&format!("SELECT m.id,m.folder_id,m.subject,m.sender,m.date,m.size,m.filing_revision FROM messages m JOIN folders f ON m.folder_id=f.id
  WHERE f.id=? AND f.kind IN ('custom','inbox','sent') AND f.trash_root IS NULL AND f.account_id IS m.account_id
  AND unixepoch(m.date)<unixepoch('now')-86400*? AND m.size>=? AND m.starred=0 AND m.unread=0 AND (m.category='' OR m.category IN (SELECT value FROM json_each(?4))) AND NOT EXISTS(SELECT 1 FROM labels14 WHERE mid=m.id AND label NOT IN (SELECT value FROM json_each(?4))) AND (?5=0 OR (m.body_state='full' AND m.raw_path<>'' AND NOT EXISTS(SELECT 1 FROM vault17 v WHERE v.mid=m.id AND v.folder=m.folder_id AND v.rev=m.filing_revision))) AND m.body_state!='blocked'
  AND NOT EXISTS(SELECT 1 FROM mail_attention WHERE message_id=m.id AND (pinned=1 OR wake>unixepoch()))
@@ -63,11 +63,13 @@ fn candidates(db: &Connection, a: &Value) -> Result<Vec<Value>> {
  AND NOT EXISTS(SELECT 1 FROM scheduled_mail WHERE message_id=m.id)
  AND NOT EXISTS(SELECT 1 FROM ledger16 WHERE mid=m.id AND (restored=1 OR target=f.id))
  AND NOT EXISTS(SELECT 1 FROM remote_operations WHERE message_id=m.id)
- ORDER BY m.date,m.id LIMIT 50",params![n(a,"folder"),days,n(a,"min"),a["allowed"].as_array().cloned().unwrap_or_default().into_iter().filter(Value::is_string).collect::<Value>().to_string(),(a["local"]==true) as i32])
+ AND NOT EXISTS(SELECT 1 FROM offline_pins132 p WHERE p.id=m.id)
+ ORDER BY m.date,m.id LIMIT {}",if s(a,"op")=="compare26"{-1}else{50}),params![n(a,"folder"),days,n(a,"min"),a["allowed"].as_array().cloned().unwrap_or_default().into_iter().filter(Value::is_string).collect::<Value>().to_string(),(a["local"]==true) as i32])
 }
 fn label(m: &Value, mode: &str) -> String {
     let sender = s(m, "sender");
     let v = match mode {
+        "month" => return format!("Archiv/{}/{}",s(m,"date").get(..4).unwrap_or(""),s(m,"date").get(5..7).unwrap_or("")),
         "year" => s(m, "date").get(..4).unwrap_or(""),
         "domain" => sender.rsplit('@').next().unwrap_or(""),
         "sender" => sender,
@@ -104,7 +106,23 @@ fn archive(db: &mut Connection, a: &Value) -> Result<Value> {
         if map.contains_key(&name) {
             continue;
         }
-        let target = if name == "Archiv" {
+        let target = if s(a,"mode")=="month" {
+            let parts:Vec<_>=name.split('/').collect();
+            ensure!(parts.len()==3 && parts[1].len()==4 && parts[1].parse::<u16>().is_ok() && (1..=12).contains(&parts[2].parse::<u8>().unwrap_or_default()),"Ungültiges Archivdatum.");
+            let mut parent=store::folder(db,owner,"Archiv","archive",None)?;
+            for part in &parts[1..]{
+                let p=one(db,"SELECT * FROM folders WHERE id=?",[parent])?;
+                let sep=mailboxes::separator(db,&p)?;
+                ensure!(!sep.is_empty(),"Unterordner nicht möglich.");
+                let path=format!("{}{}{}",mailboxes::path(&p),sep,part);
+                let found=rows(db,"SELECT id FROM folders WHERE account_id IS ? AND name=? AND kind='custom' AND trash_root IS NULL",params![owner,path])?;
+                parent=if let Some(row)=found.first(){n(row,"id")}else{
+                    mailboxes::create(db,&json!({"account_id":owner,"parent_id":parent,"name":part}))?
+                };
+                ensure!(!db.query_row("SELECT EXISTS(SELECT 1 FROM folder_jobs WHERE folder_id=?)",[parent],|r|r.get::<_,bool>(0))?,"Ordner noch nicht vom Server bestätigt. Nach dem Abgleich erneut versuchen.");
+            }
+            parent
+        }else if name == "Archiv" {
             store::folder(db, owner, &name, "archive", None)?
         } else {
             let found=rows(db,"SELECT id FROM folders WHERE account_id IS ? AND name=? AND kind='custom' AND trash_root IS NULL",params![owner,name])?;
@@ -148,6 +166,21 @@ pub fn run(store: &Store, db: &mut Connection, a: &Value) -> Result<Value> {
  ensure!(c.capabilities()?.has_str("QUOTA"),"QUOTA nicht verfügbar.");
  let r=c.run_command_and_read_response("GETQUOTAROOT INBOX")?;let _=c.logout();quota(&r)}
  "top"=>Ok(rows(db,&format!("SELECT m.id,m.date,m.size,m.subject,m.sender,f.name FROM messages m JOIN folders f ON f.id=m.folder_id WHERE (?1<0 OR coalesce(m.account_id,0)=?1) AND m.size>=?2 AND (?3='' OR substr(m.date,1,10)>=?3) AND (?4='' OR substr(m.date,1,10)<=?4) ORDER BY {} LIMIT 100",if a["old"]==true{"m.date"}else{"m.size DESC"}),params![id,n(a,"min"),s(a,"from"),s(a,"to")])?.into()),
+ "compare26"=>{
+    let tx=db.unchecked_transaction()?;
+    let mut result=vec![];
+    for days in [90,180,365]{
+        let mut v=a.clone();v["days"]=days.into();
+        let ids=candidates(&tx,&v)?.iter().map(|m|n(m,"id")).collect::<Vec<_>>();
+        let mut row=one(&tx,"WITH eligible AS MATERIALIZED(SELECT m.* FROM messages m JOIN json_each(?) j ON j.value=m.id),
+        files AS (SELECT raw_path,max(size) bytes FROM eligible WHERE raw_path<>'' AND body_state='full' GROUP BY raw_path)
+        SELECT (SELECT count(*) FROM eligible) AS total,
+        (SELECT coalesce(sum(e.size),0) FROM eligible e JOIN accounts a ON e.account_id=a.id WHERE a.protocol!='pop3' AND e.uid IS NOT NULL) AS server,
+        coalesce(sum(bytes),0) AS local FROM files f WHERE NOT EXISTS(SELECT 1 FROM messages other WHERE other.raw_path=f.raw_path AND other.id NOT IN (SELECT id FROM eligible))",[json!(ids).to_string()])?;
+        row["days"]=days.into();result.push(row);
+    }
+    Ok(result.into())
+ },
  "plan"=>Ok(candidates(db,a)?.into()),
  "apply"=>archive(db,a),
  "policy"=>{
@@ -506,4 +539,22 @@ fn offline22(st:&Store,db:&Connection,a:&Value)->Result<Value>{
         if bad+missing>before {gaps.push(after)}
     }
     Ok(json!({"ids24":gaps,"ok":ok,"bad":bad,"missing":missing,"after":after,"done":items.len()<24}))
+}
+
+#[test]
+fn month26_shared_files_and_protected_messages() -> Result<()> {
+    let dir=tempfile::tempdir()?;
+    let st=Store::open(dir.path())?;
+    let mut db=st.db()?;
+    let f=store::folder(&db,None,"Posteingang","inbox",None)?;
+    for i in 1..=4 {
+        db.execute("INSERT INTO messages(folder_id,source_key,date,size,unread,body_state,raw_path) VALUES(?,?,'2019-02-01',500,?,'full',?)",params![f,i.to_string(),i==4,if i<=2{"shared"}else{"protected"}])?;
+    }
+    let mut a=json!({"op":"compare26","folder":f,"mode":"month","days":90});
+    let data=run(&st,&mut db,&a)?;
+    assert_eq!(data[0]["total"],3);assert_eq!(data[0]["local"],500);
+    a["op"]="plan".into();a["plan"]=run(&st,&mut db,&a)?;
+    a["op"]="apply".into();run(&st,&mut db,&a)?;
+    assert_eq!(db.query_row("SELECT count(*) FROM messages m JOIN folders f ON f.id=m.folder_id WHERE f.name='Archiv/2019/02'",[],|r|r.get::<_,i64>(0))?,3);
+    Ok(())
 }

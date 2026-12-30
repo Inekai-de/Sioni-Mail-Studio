@@ -2666,3 +2666,10 @@ p.inspection-warnings { padding-left:10px; }
 @media(max-width:640px){.split25{display:block}.topics25,.actions25 .quick25{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.topics25{border:0;padding:0 0 7px}.topics25 small{display:none}.choices25{padding:0}.topics25 button{height:auto;white-space:normal}}
 
 .mailrow.italic25{font-style:italic}
+
+.messages.right26{display:grid;grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr) auto}
+.messages.right26>:is(.listhead,.rows,.more-rows){grid-column:1;min-width:0}
+.messages.right26>.area26{grid-column:2!important;grid-row:1/4;max-height:none!important;border-left:1px solid #8885;padding:6px;align-content:start;overflow-wrap:anywhere}
+.period-choice26{position:absolute;margin:4px 6px;z-index:1}
+.period-choice26:not([hidden])+.period-toggle{padding-left:28px}
+.delete-tools .selection26{width:26px;padding:0}

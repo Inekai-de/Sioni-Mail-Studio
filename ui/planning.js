@@ -8,6 +8,8 @@ const Planning = (() => {
     "": I18n.translate("Einmalig"),
     daily: I18n.translate("Täglich"),
     weekdays: I18n.translate("Werktags"),
+    fortnight:"Alle 2 Wochen ab Fälligkeit",
+    quarterly:"Alle 3 Monate",
     weekly: I18n.translate("Wöchentlich"),
     monthly: I18n.translate("Monatlich"),
     yearly: I18n.translate("Jährlich"),
@@ -160,10 +162,11 @@ const Planning = (() => {
     const today = Planner.selectedToday();
     const now=new Date(today+"T12:00:00");now.setDate(now.getDate()+1);
     const tomorrow=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+    const key26="plan26-"+today, manual=new Set(JSON.parse(localStorage.getItem("plan26")||"{}")[key26]||[]);
     const matches = (t, f) =>
       f==="important" ? !t.done && t.priority===2 :
       f==="planned" ? !t.done && !!t.due :
-      f==="day" ? !t.done && !!t.due && t.due<=tomorrow :
+      f==="day" ? !t.done && (manual.has(t.id)||!!t.due && t.due<=tomorrow) :
       f === "all" || f === "done"
         ? f === "all" || !!t.done
         : !t.done &&
@@ -262,6 +265,10 @@ const Planning = (() => {
       for(const [key,val] of [["Fällig",t.due?new Date(t.due+"T12:00:00").toLocaleDateString(I18n.locale):"–"],["Erinnerung",t.remind_at?dateTime(new Date(t.remind_at*1000).toISOString()):"–"],["Priorität",tr(["Niedrig","Normal","Hoch"][t.priority]||"Normal")]]){
         info.append(el("dt","",tr(key)),el("dd","",val));
       }
+      if(!t.done)right.append(button(manual.has(t.id)?"Aus Tagesplan nehmen":"Heute einplanen","calendar",()=>{
+        if(manual.has(t.id))manual.delete(t.id);else manual.add(t.id);
+        localStorage.setItem("plan26",JSON.stringify({[key26]:[...manual]}));return render(view)
+      }));
       right.append(info);Studio16.task(t,right);
       if(t.steps?.length){
         const completed=t.steps.filter(x=>x.done).length,progress=el("progress");progress.max=t.steps.length;progress.value=completed;
@@ -275,8 +282,8 @@ const Planning = (() => {
       if(t.source_message)right.append(el("h3","",tr("Verknüpfte E-Mail")),button(t.title,"mail",()=>call("window",{mode:"reader",seed:{id:t.source_message}}),"source15"));
       if(t.notes)right.append(el("h3","",tr("Notizen")),el("p","body15",t.notes));
     }
-    const bucket=t=>t.done?5:!t.due?4:t.due<today?0:t.due===today?1:t.due===tomorrow?2:3;
-    const groups=["Überfällig","Heute","Morgen","Später","Ohne Fälligkeit","Erledigt"];
+    const bucket=t=>filter==="day"&&manual.has(t.id)?6:t.done?5:!t.due?4:t.due<today?0:t.due===today?1:t.due===tomorrow?2:3;
+    const groups=["Überfällig","Heute","Morgen","Später","Ohne Fälligkeit","Erledigt","Selbst eingeplant"];
     function show() {
       box.replaceChildren();
       const term = query.toLocaleLowerCase(I18n.locale);
@@ -541,6 +548,7 @@ const Reminders = (() => {
   }
   function draw(body) {
     body.replaceChildren();
+    setTimeout(()=>MailPolls.notices26(body).catch(showError),0);
     if (problem) {
       const info = document.createElement("p");
       info.textContent = problem;

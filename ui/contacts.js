@@ -52,6 +52,45 @@ const ContactBook = (() => {
   async function render(view,header){
     const tools=node("div","toolrow");tools.append(button(I18n.translate("Importieren"),"folder",ContactImport.open),button(I18n.translate("Kontaktlisten"),"contacts",MailTools.lists),...(typeof WorkGraph!=="undefined"&&WorkGraph.hasAccounts()?[button(tr("Firmenverzeichnis"),"contacts",()=>OrgBook.open()),button(tr("Firmenkontakte abgleichen"),"contacts",()=>OrgBook.saved())]:[]),button(tr("LDAP-Verzeichnis"),"search",()=>LdapBook.open()),button(I18n.translate("Neuer Kontakt"),"plus",()=>Forms.item("contacts"),"primary"));header.append(tools);
     view.classList.add("address-book");
+    tools.append(button("Vorschläge verwalten","contacts",()=>{
+      const key="skip26:"+state.root,box=node("div"),items=JSON.parse(localStorage.getItem(key)||"[]");
+      if(!items.length)box.textContent="Keine ausgeblendeten Adressen.";
+      for(const email of items){
+        const b=button(email+" · Wieder vorschlagen","undo",()=>{
+          localStorage.setItem(key,JSON.stringify(JSON.parse(localStorage.getItem(key)||"[]").filter(x=>x!==email)));b.remove()
+        });box.append(b)
+      }
+      modal("Ausgeblendete Adressen",box)
+    }),button("Doppelte Kontakte","contacts",async()=>{
+      const api=(merge26,args={})=>call("contactListTools",{merge26,...args}),{people,undo}=await api("preview");
+      const box=node("div","poll-panel"),seen=new Map(),pairs=new Set();
+      const compare=(a,b)=>{
+        const body=node("div","poll-panel"),choose={};
+        body.append(node("strong","",(a.name||a.email)+"  /  "+(b.name||b.email)));
+        for(const [k,label] of Object.entries({name:"Name",home_email:"E-Mail privat",work_email:"E-Mail Arbeit",phone:"Telefon",mobile:"Mobil",work_phone:"Telefon Arbeit",company:"Firma",birthday:"Geburtstag",notes:"Notizen",department:"Abteilung",street:"Straße",city:"Ort",zip:"PLZ",country:"Land"})){
+          if(!a[k]&&!b[k])continue;
+          body.append(node("small","",label));const line=node("div","fields2");choose[k]=!a[k];
+          for(const [v,second] of [[a,false],[b,true]]){
+            const l=node("label","check"),r=node("input");r.type="radio";r.name="merge26"+k;r.checked=choose[k]===second;
+            r.onchange=()=>choose[k]=second;l.append(r,v[k]||"–");line.append(l)
+          }body.append(line)
+        }
+        body.append(node("small","","Alle Mailadressen und Listen bleiben erhalten. Foto und weitere Angaben stammen von der linken Karte. Nur die letzte Zusammenführung kann rückgängig gemacht werden."));
+        modal("Lokale Kontakte vergleichen",body,async()=>{await api("apply",{left:a.id,right:b.id,a,b,choose});await loadContacts()},"Zusammenführen")
+      };
+      if(undo)box.append(button("Letzte Zusammenführung rückgängig","undo",async()=>{await api("undo");await loadContacts();$("#dialog").close()}));
+      for(const c of people){
+        const keys=[c.email,c.home_email,c.work_email,...(c.other_emails||[])].filter(Boolean).map(x=>x.trim().toLowerCase());
+        keys.push(...[c.phone,c.mobile,c.work_phone].map(x=>(x||"").replace(/\D/g,"")).filter(x=>x.length>=6));
+        for(const key of new Set(keys)){
+          const a=seen.get(key);if(!a){seen.set(key,c);continue}
+          const id=a.id+"-"+c.id;if(pairs.has(id))continue;pairs.add(id);
+          box.append(button((a.name||a.email)+" / "+(c.name||c.email)+" · "+key,"contacts",()=>compare(a,c)))
+        }
+      }
+      if(!pairs.size)box.append(node("p","","Keine übereinstimmenden lokalen Kontakte gefunden."));
+      modal("Doppelte Kontakte",box)
+    }));
     const layout=node("div","contact-layout"),side=node("div","contact-directory"),detail=node("article","contact-detail");
     const search=node("input");search.type="search";search.placeholder=I18n.translate("Kontakte durchsuchen …");search.ariaLabel=I18n.translate("Kontakte durchsuchen");search.value=term;
     const searchBox=node("label","contact-search");searchBox.innerHTML=icon("search");searchBox.append(search);

@@ -251,12 +251,37 @@ const MailPolls=(()=>{
       await MailTools.composeMeeting(event,"REQUEST",people.map(address=>({address,optional:p.optional?.includes(address.toLowerCase())})),p.owner);
     },tr("Termin speichern und Einladung öffnen"));
   }
-  async function open(dates=false){
+  function votes26(p){
+    const map=new Map();
+    p.options.forEach((o,i)=>["people","declined","maybe"].forEach(k=>(o[k]||[]).forEach(email=>{
+      const key=email.toLowerCase();map.set(key,(map.get(key)||"")+i+k);
+    })));
+    return Object.fromEntries(map)
+  }
+  const key26=p=>"votes26:"+state.root+":"+p.id;
+  function consensus26(p,o){
+    const optional=new Set((p.optional||[]).map(x=>x.toLowerCase()));
+    const required=p.total-optional.size;
+    return required>0&&new Set(o.people.map(x=>x.toLowerCase()).filter(x=>!optional.has(x))).size===required;
+  }
+  async function notices26(body){
+    if(!body.isConnected||AppLock.locked)return;
+    const list=await call("mailPollList",{});
+    if(!body.isConnected||AppLock.locked)return;
+    for(const p of list){
+      if(p.closed)continue;
+      const seen=JSON.parse(localStorage.getItem(key26(p))||"{}");
+      const count=Object.entries(votes26(p)).filter(([k,v])=>seen[k]!==v).length;
+      if(count)body.prepend(button(p.question+" · "+count+(count===1?" neue Antwort":" neue Antworten"),"calendar",()=>open(p.dates,p.id)));
+    }
+  }
+  async function open(dates=false,focus26=null){
     const list=await call("mailPollList",{}),panel=el("div","poll-panel");
     panel.append(line(button(tr(dates?"Neue Terminumfrage":"Neue Umfrage"),"plus",()=>create(dates),"primary"),
       button(tr(dates?"Alle Umfragen":"Terminumfragen"),"tasks",()=>open(!dates)),ib(tr("Aktualisieren"),"sync",()=>open(dates))),
       el("small","dialog-detail",tr("Es zählen vollständig geladene Antworten der angeschriebenen Adressen. Bei Terminen zählt die letzte Antwort pro Zeitvorschlag.")));
-    for(const p of list.filter(x=>!dates || x.dates)){
+    for(const p of list.filter(x=>focus26!=null?x.id===focus26:!dates || x.dates)){
+      localStorage.setItem(key26(p),JSON.stringify(votes26(p)));
       const article=el("article","poll-panel"),owner=state.accounts.find(a=>a.id===p.owner);
       article.append(el("h3","",p.question),el("small","",(owner?.email||"")+" · "+p.answered+" / "+p.total+" · "+tr(p.closed?"Beendet":"Antworten")));
       if(p.deadline)article.append(el("small","dialog-detail",tr(p.expired?"Frist abgelaufen":"Abstimmungsfrist")+" · "+dateTime(new Date(p.deadline*1000).toISOString())));
@@ -278,7 +303,8 @@ const MailPolls=(()=>{
           }
           status.append(el("small","",tr("Ohne Antwort")+" · "+(p.total-count-o.maybe.length-o.declined.length)));
           row.append(status);
-          if(count && Date.parse(o.start)>Date.now() && !p.event)row.append(button(tr("Termin übernehmen"),"calendar",()=>plan(p,o,dates)));
+          if(consensus26(p,o))row.append(el("strong","","Alle Pflichtteilnehmer haben zugesagt"));
+          if(count && Date.parse(o.start)>Date.now() && !p.event)row.append(button(tr("Termin übernehmen"),"calendar",async e=>{if(row.inert)return;row.inert=true;try{await plan(p,o,dates)}finally{row.inert=false}}));
         }else if(count){
           const details=el("details");details.append(el("summary","",tr("Teilnehmer")),el("p","",o.people.join(", ")));row.append(details);
         }
@@ -296,5 +322,5 @@ const MailPolls=(()=>{
     }
     modal(tr(dates?"Terminumfragen":"Umfragen"),panel);
   }
-  return {open,create,ruleSettings,remind};
+  return {notices26,consensus26,votes26,open,create,ruleSettings,remind};
 })();

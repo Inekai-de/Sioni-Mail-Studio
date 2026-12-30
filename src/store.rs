@@ -349,6 +349,31 @@ impl Store {
             FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
             |ctx| Ok(crate::attachment_selection::file_type(ctx.get_raw(0).as_str()?, ctx.get_raw(1).as_str()?)),
         )?;
+        db.create_scalar_function("address26",5,FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx|{
+            let text=|i|ctx.get::<String>(i).unwrap_or_default();
+            let own=text(2);
+            let aliases=serde_json::from_str::<Vec<String>>(&text(3)).unwrap_or_default();
+            let mine=|v:&str|v.eq_ignore_ascii_case(&own)||aliases.iter().any(|a|v.eq_ignore_ascii_case(a.trim()));
+            let parse=|v:&str|->Option<Vec<String>>{
+                if v.trim().is_empty(){return Some(vec![])}
+                mailparse::addrparse(v).ok()?.iter().map(|x|match x {
+                    mailparse::MailAddr::Single(a) if valid_email(&a.addr)=>Some(a.addr.clone()),_=>None
+                }).collect()
+            };
+            let (Some(to),Some(cc))=(parse(&text(0)),parse(&text(1))) else{return Ok(false)};
+            let direct=to.iter().any(|v|mine(v));
+            Ok(match text(4).as_str(){
+                "to"=>direct,"only"=>direct&&to.len()==1&&cc.is_empty(),
+                "cc"=>!direct&&cc.iter().any(|v|mine(v)),_=>false
+            })
+        })?;
+        db.create_scalar_function("contacts26",3,FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx|{
+            let mut item=json!({"email":ctx.get::<String>(0)?,"contact_details":ctx.get::<String>(1).unwrap_or_default(),"raw_vcard":ctx.get::<String>(2).unwrap_or_default()});
+            crate::contact_details::expand(&mut item);
+            let mut emails=crate::contact_details::addresses(&item);
+            emails.push(s(&item,"email").to_owned());
+            Ok(json!(emails.iter().map(|v|v.trim().to_ascii_lowercase()).filter(|v|valid_email(v)).collect::<Vec<_>>()).to_string())
+        })?;
         db.create_scalar_function("sioni_list22",1,FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx|{
             use mailparse::MailHeaderMap;
             let raw=ctx.get_raw(0).as_blob()?;
@@ -608,6 +633,12 @@ fn list_source(a: &Value) -> (String, Vec<Sql>, &'static str, bool) {
         add(&format!("? AND m.body_state='full' AND m.has_attachments<>0 AND EXISTS (SELECT 1 FROM attachments part WHERE part.message_id=m.id AND part.is_attachment=1{sql})"),1i64.into());
         }
     }
+    if on(&a["contacts26"]){
+        add("? AND m.sender_key IN (SELECT j.value FROM contacts c,json_each(contacts26(c.email,c.contact_details,c.raw_vcard)) j)",1i64.into());
+    }
+    if !s(a,"address26").is_empty(){
+        add("EXISTS(SELECT 1 FROM accounts ac LEFT JOIN prefs19 p ON p.owner=ac.id WHERE ac.id=m.account_id AND address26(m.recipient,m.cc,ac.email,json_extract(p.data,'$.aliases'),?))",s(a,"address26").to_owned().into());
+    }
     if !s(a,"list_id22").is_empty(){
         add("EXISTS(SELECT 1 FROM original_message_headers h WHERE h.message_id=m.id AND sioni_list22(substr(h.content,1,65536))=?)",s(a,"list_id22").to_ascii_lowercase().into());
     }
@@ -775,9 +806,10 @@ pub fn counter134(db:&Connection,a:&Value)->Result<i64>{
 }
 pub fn selection_ids(db: &Connection, a: &Value) -> Result<Vec<i64>> {
     let (filtered, args, _, threaded) = list_source(a);
-    let shown = representatives(threaded, "id,conversation,pinned,date,unread,has_attachments,folder_kind");
+    let shown = representatives(threaded, "id,conversation,pinned,date,unread,has_attachments,folder_kind,marked135");
     let scope = if s(a,"kind") == "profile_unread" || (s(a,"kind") == "account_inboxes" && on(&a["unread"])) || (n(a,"folder")>0 && on(&a["folder_unread_report"])) { "" } else { "WHERE folder_kind<>'outbox'" };
-    let mut stmt = db.prepare(&format!("WITH filtered AS ({filtered}) SELECT id FROM ({shown}) {scope}"))?;
+    let criterion=match s(a,"pick26"){"read"=>"unread=0","unread"=>"unread<>0","marked"=>"marked135<>0",_=>"1"};
+    let mut stmt = db.prepare(&format!("WITH filtered AS ({filtered}) SELECT id FROM (SELECT * FROM ({shown}) {scope}) WHERE {criterion}"))?;
     let ids = stmt.query_map(params_from_iter(args), |row|row.get(0))?.collect::<rusqlite::Result<_>>()?;
     Ok(ids)
 }

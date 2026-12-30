@@ -554,7 +554,7 @@ const MailTools = (() => {
         offset,
       });
       if (version !== generation || !query.isConnected) return;
-      if (!more){loaded22.clear();rows.replaceChildren();scroller.scrollTop=0;lastGroup="";AttachmentPreview.close();placeholder();nav();}
+      if (!more){loaded22.clear();rows.replaceChildren();scroller.scrollTop=0;lastGroup="";if(!keep){AttachmentPreview.close();placeholder()}nav();}
       if(!batch.length&&start&&!more)return load();
       let idx=offset;
       for (const a of batch) {
@@ -655,10 +655,33 @@ const MailTools = (() => {
       );
     };
     sender.oninput=query.oninput;
+    const status26=button("PDF-Suche","search",()=>issues26());status26.hidden=true;
+    filters.after(status26);
+    let statusTicket=0;
+    async function progress26(){
+      const ticket=++statusTicket;
+      const r=await call("pdfIndexNext",{status26:true});
+      if(ticket!==statusTicket||!query.isConnected)return;
+      status26.hidden=!r?.count&&!r?.issues?.length;
+      status26.textContent=[r?.count?"Suche noch unvollständig · "+r.count+" PDFs offen":"",r?.issues?.length?r.issues.length+" nicht durchsuchbar":""].filter(Boolean).join(" · ");
+    }
+    async function issues26(){
+      const r=await call("pdfIndexNext",{status26:true}),body=document.createElement("div");
+      body.className="poll-panel";body.textContent=r.count+" PDFs noch offen";
+      for(const file of r.issues){
+        const b=button(file.filename+" · "+file.reason+" · Erneut prüfen","sync",async()=>{
+          b.disabled=true;await call("pdfIndexNext",{status26:true,retry26:file.id});
+          b.remove();MailDocuments.start(0);await progress26()
+        });body.append(b)
+      }
+      modal("PDF-Suche",body)
+    }
+    progress26().catch(showError);
     const indexed=()=>{
       if(!query.isConnected){document.removeEventListener("sioni-pdf-index",indexed);return;}
-      if(query.value && offset<=100 && !rows.contains(document.activeElement)){
-        clearTimeout(delay);delay=setTimeout(wrap(()=>load()),250);
+      progress26().catch(showError);
+      if(query.value&&!review&&offset<=100&&!rows.contains(document.activeElement)){
+        clearTimeout(delay);delay=setTimeout(wrap(()=>load(false,true)),250);
       }
     };
     document.addEventListener("sioni-pdf-index",indexed);
@@ -1349,7 +1372,51 @@ const MailTools = (() => {
   async function headers(id) {
     modal(I18n.translate("Original-Kopfzeilen"), Reader.headerPanel({id, open:true, text:null, pending:null}, true));
   }
+  async function pages26(file,visit){
+    const data=await call("previewAttachment",{id:file.id});
+    if(data.kind!=="pdf"||data.truncated)throw Error("Keine vollständige PDF");
+    const task=await MailDocuments.pdfDocument(data.data);
+    try{
+      const no=new Promise((_,reject)=>{task.onPassword=()=>reject(Error("Kennwortschutz"))});
+      const doc=await Promise.race([task.promise,no]);
+      if(visit)for(let i=1;i<=doc.numPages;i++){
+        const page=await doc.getPage(i);try{await visit(page,i)}finally{page.cleanup()}
+      }
+      return doc.numPages
+    }finally{await task.destroy()}
+  }
+  async function bundle26(id,kind){
+    const box=document.createElement("div"),options=[];box.className="poll-panel";
+    const note=t=>{const p=document.createElement("small");p.textContent=t;box.append(p)};
+    const add=(id,t)=>{
+      const label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;
+      label.className="check";label.append(c,t);box.append(label);options.push({c,id})
+    };
+    if(kind==="thread"){
+      const list=[];let batch;
+      do{batch=await call("conversation",{id,offset:list.length});list.push(...batch)}while(batch.length===100);
+      note("Chronologisch als Text · nur lokal verfügbare Beiträge");
+      for(const r of list.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)||a.id-b.id)){
+        const title=dateTime(r.date)+" · "+r.sender+" · "+r.subject;
+        if(r.body_state&&r.body_state!=="full")note("Ausgelassen · "+title);else add(r.id,title)
+      }
+    }else{
+      const m=await call("message",{id});note("1 · "+m.subject+" · E-Mail");
+      for(const f of m.attachments||[]){
+        if(!/\.pdf$/i.test(f.filename)&&f.content_type!=="application/pdf"){note("Ausgelassen · "+f.filename);continue}
+        try{const n=await pages26(f);add(f.id,(options.length+2)+" · "+f.filename+" · "+n+" Seiten")}
+        catch(e){note("Ausgelassen · "+f.filename+" · "+e.message)}
+      }
+    }
+    modal(kind==="pdf"?"E-Mail und PDF-Anlagen":"Unterhaltung drucken",box,async()=>{
+      const parts26=options.filter(x=>x.c.checked).map(x=>x.id);
+      if(!parts26.length)throw Error("Bitte mindestens einen Eintrag wählen.");
+      await call("window",{mode:"print",seed:{id,bundle26:kind,parts26}})
+    },"Druckvorschau")
+  }
   async function printView(id) {
+    const bundle=seed.bundle26;
+
     let message = await call("message", { id });
     if (message.body_state === "headers") message = await call("body", { id });
     if (!message || message.body_state !== "full")
@@ -1374,6 +1441,29 @@ const MailTools = (() => {
       esc(dateTime(message.date)) +
       "</p><hr>" +
       clean.markup;
+    if(bundle==="thread"){
+      const pieces=[];
+      for(const mid of seed.parts26){
+        const item=mid===id?message:await call("message",{id:mid});
+        if(item.body_state!=="full"||item.smime_kind||item.pgp_kind==="encrypt")throw Error("Bitte nur lokal lesbare, unverschlüsselte Beiträge auswählen.");
+        const plain=item.body_text||new DOMParser().parseFromString(Reader.sanitize(item.body_html||"",{},null,true).markup,"text/html").body.textContent;
+        pieces.push("<section><h2>"+esc(item.subject)+"</h2><p>"+esc(item.sender)+" · "+esc(dateTime(item.date))+"</p><pre style='white-space:pre-wrap'>"+esc(plain)+"</pre></section>");
+      }
+      Object.assign(clean,{markup:pieces.join("<hr>"),css:"",urls:[]});
+    }else if(bundle==="pdf"){
+      let pixels=0;
+      for(const aid of seed.parts26){
+        const file=message.attachments.find(a=>a.id===aid);if(!file)throw Error("Anlage fehlt.");
+        await MailTools.pages26(file,async(page,n)=>{
+          const viewport=page.getViewport({scale:1.5}),canvas=document.createElement("canvas");
+          pixels+=viewport.width*viewport.height;if(pixels>40000000)throw Error("Druckauftrag zu groß. Bitte weniger Anlagen wählen.");
+          canvas.width=viewport.width;canvas.height=viewport.height;
+          await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+          clean.markup+="<section style='break-before:page'><p>"+esc(file.filename)+" · "+n+"</p><img style='max-width:100%;max-height:90vh' src='"+canvas.toDataURL("image/png")+"'></section>";
+          canvas.width=canvas.height=0;
+        });
+      }
+    }
     let frame = null, html = "", loaded = {};
     let pending = clean.urls || [];
     const allowed = MailPictures.permitted(message);
@@ -1486,7 +1576,7 @@ const MailTools = (() => {
     await prepare(false);
     if (active()) await call("title", { title: "Druckansicht · " + message.subject });
   }
-  return {
+  return {bundle26,pages26,
     meetingControls,
     composeMeeting,
     watchReply,

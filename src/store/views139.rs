@@ -201,6 +201,7 @@ pub fn header_priority(bytes: &[u8]) -> i32 {
 pub fn grouped(db: &Connection, a: &Value) -> Result<Vec<Value>> {
     fn bucket(key: &str) -> Result<&'static str> {
         Ok(match key{
+        "read26"=>"CASE WHEN unread<>0 THEN '0' ELSE '1' END",
         "year"=>"coalesce(strftime('%Y',date_epoch,'unixepoch','localtime'),'–')",
         "date"=>"coalesce(date(date_epoch,'unixepoch','localtime'),'–')",
         "sender"=>"lower(CASE WHEN sender_key139='' THEN sender ELSE sender_key139 END)",
@@ -222,7 +223,7 @@ pub fn grouped(db: &Connection, a: &Value) -> Result<Vec<Value>> {
         format!("json_array({})", keys.join(","))
     };
     let (filtered, args, first, threaded) = list_source(a);
-    let bare = filtered.ends_with(" WHERE 1=1 AND q.message_id IS NULL")
+    let bare = !keys.iter().any(|v|v.contains("unread")) && filtered.ends_with(" WHERE 1=1 AND q.message_id IS NULL")
         && !threaded
         && !on(&a["archive_group"])
         && args.is_empty()
@@ -244,7 +245,7 @@ pub fn grouped(db: &Connection, a: &Value) -> Result<Vec<Value>> {
     let filtered = narrow(filtered, a, &order);
     let archive = on(&a["archive_group"]);
     let mut fields =
-        String::from("id,pinned,date_epoch,date,account_id,sender_key139,sender,category,size");
+        String::from("id,pinned,date_epoch,date,account_id,sender_key139,sender,category,size,unread");
     for name in [
         "wake",
         "send_due",

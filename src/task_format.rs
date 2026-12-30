@@ -350,6 +350,8 @@ pub fn component(v: &Value) -> Result<String> {
         let rule = match s(v, "repeat") {
             "daily" => "FREQ=DAILY",
             "weekdays" => "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+            "fortnight" => "FREQ=WEEKLY;INTERVAL=2",
+            "quarterly" => "FREQ=MONTHLY;INTERVAL=3",
             "weekly" => "FREQ=WEEKLY",
             "monthly" => "FREQ=MONTHLY",
             "yearly" => "FREQ=YEARLY",
