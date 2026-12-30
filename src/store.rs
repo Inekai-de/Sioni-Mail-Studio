@@ -374,6 +374,18 @@ impl Store {
             emails.push(s(&item,"email").to_owned());
             Ok(json!(emails.iter().map(|v|v.trim().to_ascii_lowercase()).filter(|v|valid_email(v)).collect::<Vec<_>>()).to_string())
         })?;
+        db.create_scalar_function("matches27",3,FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx|{
+            use mailparse::MailHeaderMap;
+            let name=ctx.get::<String>(1)?;
+            let wanted=ctx.get::<String>(2)?;
+            let raw=ctx.get_raw(0).as_blob()?;
+            if !raw.windows(name.len()).any(|x|x.eq_ignore_ascii_case(name.as_bytes())){return Ok(false)}
+            let Ok((headers,_))=mailparse::parse_headers(raw) else {return Ok(false)};
+            Ok(headers.get_all_values(&name).iter().any(|v|{
+                let clean=v.trim().trim_matches(['<','>']);
+                if name=="Message-ID"{clean==wanted}else{clean.eq_ignore_ascii_case(&wanted)}
+            }))
+        })?;
         db.create_scalar_function("sioni_list22",1,FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx|{
             use mailparse::MailHeaderMap;
             let raw=ctx.get_raw(0).as_blob()?;
@@ -468,7 +480,7 @@ pub fn window_summary(db: &Connection, include_signatures:bool) -> Result<Value>
     let mut prefs = Map::new();
     prefs.insert("has_offline_policies".into(),db.query_row("SELECT EXISTS(SELECT 1 FROM offline_policies)",[],|r|r.get::<_,bool>(0))?.into());
     prefs.insert("local_scanner_enabled".into(), crate::mail_scanner::enabled(db)?.into());
-    for row in rows(db,"SELECT key,value FROM settings WHERE key IN ('daily132','options134','restore_notice','manual_backup_password_protected','calendar_mini_months','keep_declined_meetings','archive_answered_invites','auto_decline_invites','planner_tasks_visible','support_contact','swipe_actions','online_rooms','release_news_seen','calendar_mini_weeks','event_view222','planner_grid','desktop_options','ui_language','views139','settings_layout','ui_theme','inline_reply','inline_reply_height','reading_pane_list_width','mail_preview_text','reading_zoom','reading_pane_enabled','read_mark_mode','favorite_subject_color','favorite_row_stripe','mail_image_mode','mail_image_senders','saved_searches','categories','sync_minutes','sync_enabled','offline_bodies','work_offline','focused_inbox','spam_enabled','guard_links','guard_sort','guard_windows','guard_attachments','notes','demo_mode','my_day','last_backup','collapsed_folders','sidebar_order','default_sender','conversation_view','mail_sort','mail_date_groups','auto_page_mail','mail_column_layout','collapsed_mail_periods','undo_seconds','auto_reply_contacts','bd_pop3_mode','spam_level','folder_colors','pinned_categories','contact_labels','row_styles','category_colors','compose_style','compose_format','mail_search','writing_assist','attachment_reminder','reminders_enabled','birthday_reminders','reminder_sound','auto_meeting_replies') OR (? AND key LIKE 'signature_%')",[include_signatures])?{
+    for row in rows(db,"SELECT key,value FROM settings WHERE key IN ('daily132','options134','restore_notice','manual_backup_password_protected','calendar_mini_months','keep_declined_meetings','archive_answered_invites','auto_decline_invites','planner_tasks_visible','support_contact','swipe_actions','online_rooms','release_news_seen','week_start27','month_kw27','calendar_mini_weeks','event_view222','planner_grid','desktop_options','ui_language','views139','settings_layout','ui_theme','inline_reply','inline_reply_height','reading_pane_list_width','mail_preview_text','reading_zoom','reading_pane_enabled','read_mark_mode','favorite_subject_color','favorite_row_stripe','mail_image_mode','mail_image_senders','saved_searches','categories','sync_minutes','sync_enabled','offline_bodies','work_offline','focused_inbox','spam_enabled','guard_links','guard_sort','guard_windows','guard_attachments','notes','demo_mode','my_day','last_backup','collapsed_folders','sidebar_order','default_sender','conversation_view','mail_sort','mail_date_groups','auto_page_mail','mail_column_layout','collapsed_mail_periods','undo_seconds','auto_reply_contacts','bd_pop3_mode','spam_level','folder_colors','pinned_categories','contact_labels','row_styles','category_colors','compose_style','compose_format','mail_search','writing_assist','attachment_reminder','reminders_enabled','birthday_reminders','reminder_sound','auto_meeting_replies') OR (? AND key LIKE 'signature_%')",[include_signatures])?{
         if let Ok(value)=serde_json::from_str(s(&row,"value")){prefs.insert(s(&row,"key").into(),value);}
     }
     if prefs.get("read_mark_mode").is_some_and(|v|v != "manual" && v != "open") {
@@ -639,6 +651,17 @@ fn list_source(a: &Value) -> (String, Vec<Sql>, &'static str, bool) {
     if !s(a,"address26").is_empty(){
         add("EXISTS(SELECT 1 FROM accounts ac LEFT JOIN prefs19 p ON p.owner=ac.id WHERE ac.id=m.account_id AND address26(m.recipient,m.cc,ac.email,json_extract(p.data,'$.aliases'),?))",s(a,"address26").to_owned().into());
     }
+    for (key,name) in [("delivery27","Delivered-To"),("msgid27","Message-ID")]{
+        let term=s(a,key).trim().trim_matches(['<','>']);
+        if !term.is_empty(){
+            if key=="msgid27"{
+                add("CASE WHEN trim(m.message_id,' <>')<>'' THEN trim(m.message_id,' <>')=? ELSE EXISTS(SELECT 1 FROM original_message_headers h WHERE h.message_id=m.id AND matches27(substr(h.content,1,65536),'Message-ID',?)) END",term.to_owned().into());
+                add("1=1",term.to_owned().into());
+            }else{
+                add(&format!("EXISTS(SELECT 1 FROM original_message_headers h WHERE h.message_id=m.id AND matches27(substr(h.content,1,65536),'{name}',?))"),term.to_owned().into());
+            }
+        }
+    }
     if !s(a,"list_id22").is_empty(){
         add("EXISTS(SELECT 1 FROM original_message_headers h WHERE h.message_id=m.id AND sioni_list22(substr(h.content,1,65536))=?)",s(a,"list_id22").to_ascii_lowercase().into());
     }
@@ -712,7 +735,7 @@ fn list_source(a: &Value) -> (String, Vec<Sql>, &'static str, bool) {
         || ["from","to","subject","body","since","until"].iter().any(|key|!s(a,key).is_empty())
         || n(a,"period_days")>0 || larger_than > 0 || !attachment_type.is_empty();
     let virtual_favorites = matches!(kind, "" | "all") && (on(&a["starred"]) || on(&a["favorites_only"]) || n(a,"favorite_label")>0);
-    if n(a,"folder")==0 && kind!="trash" && (search || virtual_favorites) && !(search && on(&a["include_trash"])) {
+    if n(a,"folder")==0 && kind!="trash" && (search || virtual_favorites) && !(search && (on(&a["volume27"]) || match a["search_profile"]["trash"].as_str(){Some("yes")=>true,Some("no")=>false,_=>on(&a["include_trash"])})) {
         terms.push("f.kind<>'trash' AND f.trash_root IS NULL".into());
         if search {
             // Imported and IMAP-created subfolders may predate the local trash_root marker.

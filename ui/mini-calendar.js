@@ -10,6 +10,8 @@ const MiniCalendar = (() => {
   };
   const first = (d, months = 0) => new Date(d.getFullYear(), d.getMonth() + months, 1);
   const add = (d, days) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+  const start27=()=>state.prefs.week_start27??1;
+  const first27=d=>add(d,-((d.getDay()+7-start27())%7));
   const monday = d => add(d, -((d.getDay() + 6) % 7));
   const count = () => Number(state.prefs.calendar_mini_months ?? 2);
   const monthName = d => d.toLocaleDateString(I18n.locale, {month:"long",year:"numeric"});
@@ -49,7 +51,7 @@ const MiniCalendar = (() => {
       focusKey(key);
     }
     function changeFocus(e,date) {
-      const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-((date.getDay()+6)%7),End:6-((date.getDay()+6)%7)};
+      const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-((date.getDay()+7-start27())%7),End:6-((date.getDay()+7-start27())%7)};
       let next;
       if (e.key in offsets) next=add(date,offsets[e.key]);
       else if(e.key==="PageUp" || e.key==="PageDown"){
@@ -85,7 +87,7 @@ const MiniCalendar = (() => {
       const serial=++run;pane.replaceChildren();
       if(!size)return;
       const today=Planner.iso(new Date()), picked=Planner.iso(selected);
-      const start=monday(anchor), end=add(monday(add(first(anchor,size),-1)),7);
+      const start=first27(anchor), end=add(first27(add(first(anchor,size),-1)),7);
       const focus=focusDate || (selected>=anchor && selected<first(anchor,size)?picked:Planner.iso(anchor));
       for(let i=0;i<size;i++){
         const month=first(anchor,i), heading=node("div","mini-heading");
@@ -96,12 +98,12 @@ const MiniCalendar = (() => {
         grid.setAttribute("role","group");grid.setAttribute("aria-label",monthName(month));
         if(weeks)grid.append(node("span","mini-wd",tr("KW").trim()));
         for(let wd=0;wd<7;wd++){
-          const d=new Date(2024,0,1+wd);const dayshort=d.toLocaleDateString(I18n.locale,{weekday:"short"}).replace(/\.$/,"");
+          const d=new Date(2024,0,start27()+wd);const dayshort=d.toLocaleDateString(I18n.locale,{weekday:"short"}).replace(/\.$/,"");
           const h=node("span","mini-wd",dayshort);h.title=d.toLocaleDateString(I18n.locale,{weekday:"long"});grid.append(h);
         }
-        const limit=add(monday(add(first(month,1),-1)),7);
-        for(let date=monday(month);date<limit;date=add(date,1)){
-          if(weeks && date.getDay()===1)grid.append(node("span","mini-week",I18n.number(week(date))));
+        const limit=add(first27(add(first(month,1),-1)),7);
+        for(let date=first27(month);date<limit;date=add(date,1)){
+          if(weeks && date.getDay()===start27())grid.append(node("span","mini-week",I18n.number(week(add(date,(8-date.getDay())%7)))));
           const key=Planner.iso(date), outside=date.getMonth()!==month.getMonth();
           const b=button(fullName(date),"",async()=>{
             focusDate=key;selected=date;lastSelection=key;

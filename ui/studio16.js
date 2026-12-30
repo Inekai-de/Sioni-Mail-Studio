@@ -350,18 +350,34 @@ const Studio16 = (() => {
     }
     modal("Speicher und Archivierung", p);
   }
-  function top() {
+  function top(scope=null,back=null) {
+    if(!scope?.id)scope=null;
     const p = box(),
       b = bar(),
       get = range(b),
       list = el("div", "", "entries16");
-    p.append(b, list);
-    const show = async (old) => {
-      const v = get();
-      const result = await api("top", { ...v, id: v.account, old });
-      list.replaceChildren(
-        el("small", result.length + " Treffer · maximal 100"),
-      );
+    const children=scope?field(b,"Mit Unterordnern","checkbox"):null;
+    if(scope){const account=b.querySelector("select");account.value=String(scope.account_id||0);account.disabled=true;p.append(el("strong",scope.path||scope.name))}
+    const status=el("small"),more=btn("Weitere 100",()=>show(last,true));
+    const all=btn("Alle Treffer in der Mailansicht",async()=>{
+      const v=get(),filters={since:v.from,until:v.to,larger_than_bytes:Math.max(0,v.min-1),volume27:true};
+      if(scope)filters.search_profile={accounts:[],archives:[],[children.checked?"trees":"folders"]:[scope.id],trash:"yes"};
+      MailComfort.rememberSearchOrigin();
+      Object.assign(state,{account:Math.max(0,v.account),localScope:v.account===0,kind:"all",folder:0,tab:"",category:"",query:"",filters,selected:0,title:"Speichertreffer",searchActive:true,searchFolderScope:false});
+      state.checked.clear();$("#search").value="";$("#dialog").close();MailNavigation.rememberSearch();await navigate("mail")
+    });
+    let generation=0,last=false,offset=0;
+    p.append(b,status,list,more,all);
+    if(scope&&back)p.append(btn("Zurück zur Speicherübersicht",back));
+    b.oninput=()=>{generation++;more.hidden=true;list.replaceChildren();status.textContent="Größte oder Älteste wählen"};
+    const show = async (old,append=false) => {
+      const v=get(),ticket=++generation;
+      last=old;if(!append)offset=0;
+      more.hidden=true;
+      const {items:result,more:hasMore}=await api("top",{...v,id:v.account,old,page27:true,offset,folder:scope?.id||0,children:!!children?.checked});
+      if(ticket!==generation)return;
+      if(!append)list.replaceChildren();
+      offset+=result.length;more.hidden=!hasMore;status.textContent=offset+" Treffer angezeigt";
       for (const m of result)
         list.append(
           btn(
@@ -484,6 +500,10 @@ const Studio16 = (() => {
       auto.checked = !!r && localStorage.getItem(deviceKey()) === "yes";
       preview.replaceChildren();
     }
+    const custom27=el("details"),panel27=bar();
+    custom27.append(el("summary","Vergleichsfristen ändern"),panel27);
+    const periods=[90,180,365].map((x,i)=>{const f=field(panel27,"Tage "+(i+1),"number",x);f.min=1;f.max=36500;return f});
+    custom27.oninput=()=>preview.replaceChildren();
     folder.onchange = load;
     load();
     b.oninput = () => preview.replaceChildren();
@@ -500,10 +520,12 @@ const Studio16 = (() => {
         "small",
         "Ungelesene, markierte und angeheftete Mails sowie offene Wiedervorlagen bleiben geschützt. Automatik erfordert denselben UNC-Ordner auf beiden Geräten. Das lokale Jahresarchiv kopiert vollständige Mails ins Profil. Fehlende Originale zuerst offline laden.",
       ),
-      btn("90, 180 und 365 Tage vergleichen",async()=>{
-        const result=await api("compare26",read()),grid=el("div");
+      custom27,btn("Fristen vergleichen",async()=>{
+        const days27=periods.map(f=>+f.value);
+        if(new Set(days27).size!==3||!days27.every(x=>Number.isInteger(x)&&x>=1&&x<=36500))throw Error("Drei verschiedene Fristen von 1 bis 36500 Tagen angeben.");
+        const args=read(),result=await api("compare26",{...args,days27}),grid=el("div");
         grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px";
-        for(const x of result){const col=el("div");col.append(el("strong",x.days+" Tage"),el("p",x.total+" Mails"),el("p","Lokal ≈ "+size(x.local)),el("p","Server ≈ "+size(x.server)));grid.append(col)}
+        for(const x of result){const col=el("div");col.append(el("strong",x.days+" Tage"),el("p",x.total+" Mails"),el("p","Lokal ≈ "+size(x.local)),el("p","Nachrichten mit Serverbezug ≈ "+size(x.server)),el("p","Servergewinn bei interner Ablage · 0 MiB"));grid.append(col)}
         preview.replaceChildren(grid,el("small","Volumen nach Schutzregeln. Archivieren im selben Postfach gibt keinen Serverplatz frei."))
       }),
       btn("Vorschau", async () => {
@@ -1503,7 +1525,7 @@ const Studio16 = (() => {
   }
   return {
     resumeArchive,
-    storage,
+    top,storage,
     files,
     printing,
     showOffice,

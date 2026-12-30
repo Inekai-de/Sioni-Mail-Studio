@@ -13,6 +13,7 @@ const Planning = (() => {
     weekly: I18n.translate("Wöchentlich"),
     monthly: I18n.translate("Monatlich"),
     yearly: I18n.translate("Jährlich"),
+    custom27:"Benutzerdefiniert …",
   }));
   const localInput = (time) => {
     if (!time) return "";
@@ -47,6 +48,36 @@ const Planning = (() => {
     );
   }
   function taskEditor(body, x) {
+    const repeat27=body.querySelector("#i-repeat"),due27=body.querySelector("#i-due");
+    const panel=document.createElement("div");panel.className="fields2";
+    panel.innerHTML='<label class="field">Alle<input type="number" min="1" max="99" value="2"></label><label class="field">Einheit<select><option value="weeks">Wochen</option><option value="months">Monate</option></select></label><label class="field">Berechnung<select><option value="due">Ab Fälligkeit</option><option value="done">Ab Erledigung</option></select></label><small aria-live="polite"></small>';
+    const [num,unit,base,info]=panel.querySelectorAll("input,select,small");
+    const parts=(x.repeat||"").split(":");
+    if(parts.length===3){repeat27.value="custom27";unit.value=parts[0];num.value=parts[1];base.value=parts[2]}
+    repeat27.closest("label").after(panel);
+    panel.value27=()=>[unit.value,num.value,base.value].join(":");
+    const preview=()=>{
+      const active=repeat27.value==="custom27"&&!repeat27.disabled;
+      panel.hidden=!active;panel.style.display=active?"":"none";num.disabled=!active;
+      if(!active)return;
+      const done=base.value==="done",today=new Date();today.setHours(12,0,0,0);
+      const val=due27.value,anchor=done?today:new Date((x.repeat===panel.value27()&&x.due===val&&x.anchor?x.anchor:val)+"T12:00:00");
+      if(!val||!Number.isInteger(+num.value)||+num.value<1||+num.value>99){info.textContent="Fälligkeit und Abstand von 1 bis 99 wählen.";return}
+      const cut=done?today:new Date(Math.max(+today,+new Date(val+"T12:00:00")));
+      const result=[];
+      const weeks=unit.value==="weeks",step=+num.value;
+      let start=weeks?Math.floor((cut-anchor)/(604800000*step)):Math.floor(((cut.getFullYear()-anchor.getFullYear())*12+cut.getMonth()-anchor.getMonth())/step);
+      for(let i=Math.max(1,start);i<Math.max(1,start)+6&&result.length<3;i++){
+        const d=new Date(anchor);
+        if(weeks)d.setDate(d.getDate()+i*7*step);
+        else{d.setDate(1);d.setMonth(d.getMonth()+i*step);d.setDate(Math.min(anchor.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}
+        if(d>cut)result.push(d.toLocaleDateString(I18n.locale));
+      }
+      info.textContent=(done?"Bei Erledigung heute, danach pünktlich · ":"Nächste Termine · ")+result.join(" · ");
+    };
+    repeat27.addEventListener("change",preview);panel.oninput=preview;due27.addEventListener("input",preview);
+    body.querySelector("#i-dav_source")?.addEventListener("change",()=>queueMicrotask(preview));preview();queueMicrotask(preview);
+    panel.dataset.interval27="true";
     TaskBlocks.taskEditor(body,x);
     const reminder=body.querySelector("#i-remind");
     if(reminder){
@@ -116,6 +147,7 @@ const Planning = (() => {
   }
   function taskData(body, data) {
     TaskBlocks.taskData(body,data);
+    if(data.repeat==="custom27")data.repeat=body.querySelector("[data-interval27]").value27();
     const time = body.querySelector("#i-remind").value;
     data.remind_at = time ? Math.floor(new Date(time).getTime() / 1000) : 0;
     delete data.remind;
@@ -350,7 +382,7 @@ const Planning = (() => {
           t.dav_name||"",
           t.estimate ? EventEditor.spanText(t.estimate) : "",
           t.task_readonly?I18n.translate("Schreibgeschützt"):"",
-          t.repeat ? repeats[t.repeat] : "",
+          t.repeat ? repeats[t.repeat]||("Alle "+t.repeat.split(":")[1]+(t.repeat.startsWith("weeks")?" Wochen":" Monate")+(t.repeat.endsWith("done")?" ab Erledigung":" ab Fälligkeit")) : "",
           t.steps?.length
             ? t.steps.filter((p) => p.done).length +
               " / " +

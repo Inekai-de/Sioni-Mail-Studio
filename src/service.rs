@@ -401,7 +401,7 @@ pub fn run(
             }
             let allowed = matches!(
                 k,
-                "options134" | "manual_backup_password_protected" | "calendar_mini_months" | "calendar_mini_weeks" | "desktop_options" | "settings_layout" | "ui_theme" | "mail_image_mode"
+                "options134" | "manual_backup_password_protected" | "calendar_mini_months" | "month_kw27" | "week_start27" | "calendar_mini_weeks" | "desktop_options" | "settings_layout" | "ui_theme" | "mail_image_mode"
                     | "planner_tasks_visible" | "support_contact" | "swipe_actions" | "online_rooms" | "event_view222" | "planner_grid" | "work_offline" | "focused_inbox"
                     | "mail_search" | "writing_assist" | "reading_pane_enabled" | "mail_preview_text" | "reading_zoom"
                     | "read_mark_mode"
@@ -506,7 +506,8 @@ pub fn run(
                     }),"Wähle mindestens einen Arbeitstag und prüfe die Arbeitszeiten.");
             }
             if k=="calendar_mini_months" {ensure!(matches!(a["value"].as_u64(),Some(0..=2)),"Ungültige Monatsansicht.");}
-            if k=="calendar_mini_weeks" {ensure!(a["value"].is_boolean(),"Ungültige Monatsansicht.");}
+            if k=="week_start27"{ensure!(a["value"].as_u64().is_some_and(|x|x<7),"Ungültiger Wochenstart.");}
+            if k=="calendar_mini_weeks" || k=="month_kw27" {ensure!(a["value"].is_boolean(),"Ungültige Monatsansicht.");}
             if k=="desktop_options" { crate::desktop_settings::Options::from_value(&a["value"])?; }
             if k=="spam_level"{ensure!(matches!(s(a,"value"),"low"|"normal"|"high"),"Unbekannte Filterstufe.");}
             if matches!(k,"folder_colors"|"pinned_categories"|"contact_labels"|"row_styles") {

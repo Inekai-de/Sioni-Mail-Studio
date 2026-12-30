@@ -581,9 +581,31 @@ const Forms = (() => {
         const table=document.createElement("table");table.className="storage-table";
         table.innerHTML=I18n.html('<thead><tr><th>Ordner</th><th>Mails</th><th>Volumen</th><th>Lokal geladen</th></tr></thead>');
         const rows=document.createElement("tbody");table.append(rows);box.append(table);
-        for(const f of list){const tr=document.createElement("tr"),name=document.createElement("td");
+        const refs=new Map();
+        const headers=[...table.querySelectorAll("th")];
+        const sort=(idx,desc)=>{
+          for(const h of headers)h.removeAttribute("aria-sort");
+          headers[idx].setAttribute("aria-sort",desc?"descending":"ascending");
+          const key=["path","total","bytes","loaded_bytes"][idx];
+          list.sort((a,b)=>(desc?-1:1)*(idx?Number(a[key])-Number(b[key]):(a.path||a.name).localeCompare(b.path||b.name)));
+          for(const f of list)rows.append(refs.get(f.id));
+        };
+        headers.forEach((h,i)=>h.replaceChildren(button(h.textContent,"",()=>sort(i,h.getAttribute("aria-sort")!=="descending"))));
+        for(const f of list){const tr=document.createElement("tr"),name=document.createElement("td");refs.set(f.id,tr);
           const title=f.kind!=="custom" && f.path && f.name!==f.path ? f.name+" · "+f.path : f.path||f.name;
           name.append(button(title,"folder",async()=>{formDone();await navigate("mail");const folder=state.folders.find(x=>x.id===f.id);if(folder)await FolderNav.open(folder);},"storage-folder"));
+          name.append(ib("Größte Mails hier","search",()=>{
+            const order=headers.findIndex(h=>h.hasAttribute("aria-sort")),desc=headers[order]?.getAttribute("aria-sort")==="descending";
+            const scroller=body.parentElement,top=scroller.scrollTop,pos=body.scrollTop,index=Array.from(holder.querySelectorAll("table")).indexOf(table);
+            Studio16.top({...f,account_id:account.id},async()=>{
+              await mailboxStats(selected);
+              const restored=document.querySelector("#storage-content")?.querySelectorAll("table")[index];
+              if(restored&&order>=0){
+                const h=restored.querySelectorAll("th")[order];h.querySelector("button").click();if(!desc)h.querySelector("button").click();
+              }
+              const page=document.querySelector("#dialog-body");if(page){page.scrollTop=pos;page.parentElement.scrollTop=top}
+            })
+          }));
           tr.append(name);
           for(const value of [f.total.toLocaleString(I18n.locale),volume(f.bytes),volume(f.loaded_bytes)]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
           rows.append(tr);
@@ -850,6 +872,9 @@ const Forms = (() => {
       fld(I18n.translate("Suchbegriff"), "sq", edit?(edit.query||edit.text||f.query||""):state.query) +
         fld(I18n.translate("Absender"), "sf", f.from) +
         fld(I18n.translate("Empfänger"), "st", f.to) +
+        '<details'+(f.delivery27||f.msgid27?' open':'')+'><summary>Technische Kopfzeilen</summary>'+
+        fld("Zugestellt an (Delivered-To)","delivery27",f.delivery27||"")+fld("Message-ID","msgid27",f.msgid27||"")+
+        '<small>Nur lokal vorhandene Kopfzeilen. Fehlende Angaben gelten als unbekannt.</small></details>'+
         '<label class="field">Eigene Adresse<select id="address26">'+[["","Beliebig"],["to","An mich"],["only","Nur an mich"],["cc","Nur Cc"]].map(([k,v])=>'<option value="'+k+'" '+(f.address26===k?"selected":"")+'>'+v+'</option>').join("")+'</select></label>' +
         fld(I18n.translate("Betreff enthält"), "ss", f.subject) +
         fld(I18n.translate("Nachrichtentext enthält"), "sb", f.body) +
@@ -894,7 +919,7 @@ const Forms = (() => {
         const filter = {
           ...(edit||state.searchActive ? f : MailFavorites.searchFilters(state.kind, f)),
           from: val("sf"),
-          to: val("st"), address26:val("address26"),
+          to: val("st"), address26:val("address26"),delivery27:val("delivery27").trim(),msgid27:val("msgid27").trim(),
           subject: val("ss"),
           body: val("sb"),
           period_days: Number(val("s-period")),
@@ -3096,7 +3121,11 @@ const Forms = (() => {
     MailFocus.calendarLink(box);
     const nav=group(view,tr("Kalendernavigation"),"","calendar");
     nav.innerHTML+=select(tr("Kleine Monatskalender"),"mini-count",[[0,tr("Ausblenden")],[1,tr("Ein Monat")],[2,tr("Zwei Monate")]],state.prefs.calendar_mini_months??2)+
-      check(tr("Kalenderwochen anzeigen"),"mini-weeks",state.prefs.calendar_mini_weeks===true);
+      check(tr("Kalenderwochen im Minikalender"),"mini-weeks",state.prefs.calendar_mini_weeks===true)+
+      check("Kalenderwochen in der Monatsansicht","kw27",!!state.prefs.month_kw27)+
+      select("Wochenbeginn","week27",[1,2,3,4,5,6,0].map(d=>[d,new Date(2024,0,7+d).toLocaleDateString(I18n.locale,{weekday:"long"})]),state.prefs.week_start27??1);
+    nav.querySelector("#kw27").onchange=wrap(e=>setPref("month_kw27",e.target.checked));
+    nav.querySelector("#week27").onchange=wrap(e=>setPref("week_start27",+e.target.value));
     nav.querySelector("#mini-count").onchange=wrap(()=>setPref("calendar_mini_months",Number(val("mini-count"))));
     nav.querySelector("#mini-weeks").onchange=wrap(()=>setPref("calendar_mini_weeks",nav.querySelector("#mini-weeks").checked));
     box.append(button(tr("Microsoft 365 / Outlook.com"),"calendar",()=>MicrosoftCalendar.connect()),

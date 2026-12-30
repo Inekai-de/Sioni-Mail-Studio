@@ -160,16 +160,31 @@ pub fn run(store: &Store, db: &mut Connection, a: &Value) -> Result<Value> {
  CREATE INDEX IF NOT EXISTS l16 ON ledger16(mid);")?;
     match s(a,"op"){
  "protection20"=>crate::vault20::command(store,a),
+ "recent27"=>Ok(rows(db,"SELECT f.id,(SELECT date FROM messages m WHERE m.folder_id=f.id ORDER BY date DESC,id DESC LIMIT 1) AS latest FROM folders f WHERE f.trash_root IS NULL AND f.kind NOT IN ('trash','junk','outbox','drafts','sent') ORDER BY latest DESC,f.id",[])?.into()),
  "summary"=>summary(db),
  "quota"=>{let acc=store::account(db,id)?;ensure!(n(&acc,"enabled")==1 && s(&acc,"protocol")!="pop3","Kein aktives IMAP-Konto.");
  let mut c=crate::network::connect_saved(store,&acc)?;
  ensure!(c.capabilities()?.has_str("QUOTA"),"QUOTA nicht verfügbar.");
  let r=c.run_command_and_read_response("GETQUOTAROOT INBOX")?;let _=c.logout();quota(&r)}
- "top"=>Ok(rows(db,&format!("SELECT m.id,m.date,m.size,m.subject,m.sender,f.name FROM messages m JOIN folders f ON f.id=m.folder_id WHERE (?1<0 OR coalesce(m.account_id,0)=?1) AND m.size>=?2 AND (?3='' OR substr(m.date,1,10)>=?3) AND (?4='' OR substr(m.date,1,10)<=?4) ORDER BY {} LIMIT 100",if a["old"]==true{"m.date"}else{"m.size DESC"}),params![id,n(a,"min"),s(a,"from"),s(a,"to")])?.into()),
+ "top"=>{
+    let mut list=rows(db,&format!("SELECT m.id,m.date,m.size,m.subject,m.sender,f.name FROM messages m JOIN folders f ON f.id=m.folder_id
+        WHERE f.id NOT IN (SELECT source FROM import_folder_merges UNION ALL SELECT folder FROM hidden_outlook_folders) AND (?1<0 OR coalesce(m.account_id,0)=?1) AND m.size>=?2 AND (?3='' OR date(m.date,'localtime')>=?3) AND (?4='' OR date(m.date,'localtime')<=?4)
+        AND (?5=0 OR f.id=?5 OR (?6 AND EXISTS(SELECT 1 FROM folders root WHERE root.id=?5 AND root.account_id IS f.account_id AND
+        CASE WHEN coalesce(root.remote_name,'')<>'' THEN instr(f.remote_name,root.remote_name||coalesce(nullif(root.delimiter,''),'/'))=1 ELSE instr(f.name,root.name||'/')=1 END)))
+        ORDER BY {},m.id LIMIT 101 OFFSET ?7",if a["old"]==true{"m.date"}else{"m.size DESC"}),
+        params![id,n(a,"min"),s(a,"from"),s(a,"to"),n(a,"folder"),a["children"]==true,n(a,"offset").max(0)])?;
+    let more=list.len()>100;
+    list.truncate(100);
+    if a["page27"]==true {Ok(json!({"items":list,"more":more}))}else{Ok(list.into())}
+ },
  "compare26"=>{
     let tx=db.unchecked_transaction()?;
     let mut result=vec![];
-    for days in [90,180,365]{
+    let values=a.get("days27").cloned().unwrap_or(json!([90,180,365]));
+    let days_list=values.as_array().context("Drei Fristen wählen.")?;
+    ensure!(days_list.len()==3,"Drei Fristen wählen.");
+    for value in days_list{
+        let days=value.as_i64().context("Ungültige Frist")?;
         let mut v=a.clone();v["days"]=days.into();
         let ids=candidates(&tx,&v)?.iter().map(|m|n(m,"id")).collect::<Vec<_>>();
         let mut row=one(&tx,"WITH eligible AS MATERIALIZED(SELECT m.* FROM messages m JOIN json_each(?) j ON j.value=m.id),

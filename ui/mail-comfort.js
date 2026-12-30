@@ -358,6 +358,7 @@ const MailComfort = (() => {
     if(f.sender_domain)chip("sender_domain",tr("Absenderdomain")+" · "+f.sender_domain,()=>delete f.sender_domain);
     if(f.period_days)chip("period",I18n.translate("Letzte ")+f.period_days+I18n.translate(" Tage"),()=>delete f.period_days);
     if(f.attachments)chip("attachments",I18n.translate("Mit Anhang"),()=>delete f.attachments);
+    for(const [key,text] of [["msgid27","Message-ID"],["delivery27","Zugestellt an"]])if(f[key])chip(key,text+" · "+f[key],()=>delete f[key]);
     if(f.list_id22)chip("list_id22","List-ID · "+f.list_id22,()=>delete f.list_id22);
     if(f.attachment_type){
       const type = typeNames24(f.attachment_type);

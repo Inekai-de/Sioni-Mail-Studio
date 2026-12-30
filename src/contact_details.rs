@@ -242,13 +242,19 @@ pub(crate) fn merge26(db:&mut Connection,a:&Value)->Result<Value>{
     let tx=db.transaction()?;
     let card=|id:i64|store::one(&tx,"SELECT * FROM contacts WHERE id=?",[id]);
     let links=|id:i64|store::rows(&tx,"SELECT * FROM contact_list_links WHERE contact=? ORDER BY list_id,email",[id]);
-    let prior=tx.query_row("SELECT snapshot FROM merge_history26 WHERE id=1",[],|r|r.get::<_,String>(0)).ok();
+    let prior=tx.query_row("SELECT snapshot FROM merge_history26 ORDER BY id DESC LIMIT 1",[],|r|r.get::<_,String>(0)).ok();
     let local=|id:i64|->Result<bool>{Ok(tx.query_row("SELECT EXISTS(SELECT 1 FROM contacts WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='contacts' AND item=?1) AND NOT EXISTS(SELECT 1 FROM org_people WHERE contact=?1))",[id],|r|r.get(0))?)};
     match s(a,"merge26"){
         "preview"=>{
-            let mut people=store::rows(&tx,"SELECT id,name,email,phone,contact_details,company,birthday,notes,raw_vcard FROM contacts c WHERE NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='contacts' AND item=c.id) AND NOT EXISTS(SELECT 1 FROM org_people WHERE contact=c.id)",[])?;
+            let mut people=store::rows(&tx,"SELECT id,name,email,phone,contact_details,company,birthday,notes,raw_vcard,photo_key FROM contacts c WHERE NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='contacts' AND item=c.id) AND NOT EXISTS(SELECT 1 FROM org_people WHERE contact=c.id)",[])?;
             for v in &mut people{expand(v);v.as_object_mut().unwrap().remove("raw_vcard");v.as_object_mut().unwrap().remove("contact_details");}
-            return Ok(json!({"people":people,"undo":prior.is_some()}))
+            return Ok(json!({"people":people,"undo":prior.is_some(),"exceptions":store::rows(&tx,"SELECT a,b FROM distinct_contacts27",[])?,"count":tx.query_row("SELECT count(*) FROM merge_history26",[],|r|r.get::<_,i64>(0))?}))
+        },
+        "clear"=>{tx.execute("DELETE FROM merge_history26",[])?;},
+        "ignore"|"restore"=>{
+            let (i,j)=(n(a,"left"),n(a,"right"));
+            ensure!(i!=j && local(i)? && local(j)?,"Nur lokale Kontakte.");
+            tx.execute(if s(a,"merge26")=="ignore"{"INSERT OR IGNORE INTO distinct_contacts27 VALUES(?,?)"}else{"DELETE FROM distinct_contacts27 WHERE a=? AND b=?"},params![i.min(j),i.max(j)])?;
         },
         "undo"=>{
             let snap:Value=serde_json::from_str(&prior.context("Keine Zusammenführung.")?)?;
@@ -263,7 +269,10 @@ pub(crate) fn merge26(db:&mut Connection,a:&Value)->Result<Value>{
                 tx.execute("UPDATE contact_list_links SET contact=?,slot=? WHERE list_id=? AND email=?",params![n(l,"contact"),s(l,"slot"),n(l,"list_id"),s(l,"email")])?;
             }
             ensure!(second!=first,"Ungültige Kontakte");
-            tx.execute("DELETE FROM merge_history26",[])?;
+            for item in snap["except"].as_array().into_iter().flatten(){
+                tx.execute("INSERT OR IGNORE INTO distinct_contacts27 SELECT ?1,?2 WHERE EXISTS(SELECT 1 FROM contacts WHERE id=?1) AND EXISTS(SELECT 1 FROM contacts WHERE id=?2)",params![n(item,"a"),n(item,"b")])?;
+            }
+            tx.execute("DELETE FROM merge_history26 WHERE id=(SELECT max(id) FROM merge_history26)",[])?;
         },
         "apply"=>{
             let (i,j)=(n(a,"left"),n(a,"right"));
@@ -280,8 +289,15 @@ pub(crate) fn merge26(db:&mut Connection,a:&Value)->Result<Value>{
                 let val=if a["choose"][key]==true{&right}else{&left};
                 if val.get(key).is_some(){patch[key]=val[key].clone();}
             }
+            if a["both27"]==true{
+                let x=s(&left,"notes").trim();let y=s(&right,"notes").trim();
+                patch["notes"]=if x==y||y.is_empty(){x.to_owned()}else if x.is_empty(){y.to_owned()}else{format!("{x}\n\n{y}")}.into();
+            }
+            let except=store::rows(&tx,"SELECT a,b FROM distinct_contacts27 WHERE a=?1 OR b=?1",[j])?;
             let mut old=links(i)?;old.extend(links(j)?);
             crate::organizer::save(&tx,"contacts",&patch)?;
+            let photo=match s(a,"photo27"){"none"=>"","right"=>s(&second,"photo_key"),_=>s(&first,"photo_key")};
+            tx.execute("UPDATE contacts SET photo_key=? WHERE id=?",params![photo,i])?;
             let after=card(i)?;let mut v=after.clone();expand(&mut v);
             let all=addresses(&v);
             for l in &old{
@@ -291,7 +307,8 @@ pub(crate) fn merge26(db:&mut Connection,a:&Value)->Result<Value>{
                 tx.execute("UPDATE contact_list_links SET contact=?,slot=? WHERE list_id=? AND email=?",params![i,slot,n(l,"list_id"),email])?;
             }
             tx.execute("DELETE FROM contacts WHERE id=?",[j])?;
-            tx.execute("INSERT OR REPLACE INTO merge_history26 VALUES(1,?)",[json!({"a":first,"b":second,"old":old,"after":after,"linked":links(i)?}).to_string()])?;
+            tx.execute("INSERT INTO merge_history26(snapshot) VALUES(?)",[json!({"a":first,"b":second,"old":old,"after":after,"linked":links(i)?,"except":except}).to_string()])?;
+            tx.execute("DELETE FROM merge_history26 WHERE id NOT IN(SELECT id FROM merge_history26 ORDER BY id DESC LIMIT 10)",[])?;
         },
         _=>anyhow::bail!("Ungültiger Vorgang"),
     }

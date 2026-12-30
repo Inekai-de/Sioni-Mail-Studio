@@ -813,13 +813,27 @@ const Reader = (() => {
       return;
     }
     if ((m.pgp_kind === "encrypt" && !m.pgp_opened) || (m.smime_kind && !m.smime_opened)) return;
+    const bindPrint27=element=>{
+      element.addEventListener("contextmenu",event=>{
+        const selection=element.ownerDocument.getSelection();
+        if(!selection||selection.isCollapsed||!element.contains(selection.anchorNode)||!element.contains(selection.focusNode)||event.target.closest?.("a,img"))return;
+        const text=selection.toString().trim();if(!text)return;
+        event.preventDefault();
+        const run=headers27=>call("window",{mode:"print",seed:{id:m.id,selection27:text,headers27}});
+        menu("Textauswahl",[
+          ["Kopieren","copy",()=>navigator.clipboard.writeText(text)],
+          ["Auswahl drucken …","print",()=>run(false)],
+          ["Auswahl mit Absender, Datum und Betreff drucken …","print",()=>run(true)]
+        ]);
+      });
+    };
     if (!m.body_html) {
       const text = document.createElement("div");
       text.className = "mailtext";
       linkedText(text, m.body_text || I18n.translate("(Kein Nachrichtentext)"), bodyLinks);
       bindLinks(text, bodyLinks);
       root.append(text);
-      finder.attach(text);
+      bindPrint27(text);finder.attach(text);
       contentDisplayed(text);
     } else {
       const clean = sanitize(m.body_html, m.cids, activeLinks);
@@ -975,7 +989,7 @@ const Reader = (() => {
         () => {
           if (!valid() || !frame.contentDocument) return;
           Appearance.syncDocument(frame);
-          finder.attach(frame.contentDocument.body);
+          bindPrint27(frame.contentDocument.body);finder.attach(frame.contentDocument.body);
           bindLinks(frame.contentDocument, clean.links);
           apply();
           contentDisplayed(frame);

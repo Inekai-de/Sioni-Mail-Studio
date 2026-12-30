@@ -21,6 +21,9 @@ const Planner = (() => {
     n.setDate(n.getDate() + count);
     return n;
   }
+  const start27=()=>state.prefs.week_start27??1;
+  const first27=d=>shift(d,-((d.getDay()+7-start27())%7));
+  const isoRow27=d=>shift(d,(8-d.getDay())%7);
   function monday(d) {
     return shift(d, -((d.getDay() + 6) % 7));
   }
@@ -36,12 +39,12 @@ const Planner = (() => {
       return [threeDayStart,shift(threeDayStart,3)];
     }
     if ((viewMode === "Woche" || viewMode === "Arbeitswoche")) {
-      const a = monday(d);
+      const a = first27(d);
       return [a, shift(a, 7)];
     }
-    const a = monday(new Date(d.getFullYear(), d.getMonth(), 1));
+    const a = first27(new Date(d.getFullYear(), d.getMonth(), 1));
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    return [a, shift(monday(last), 7)];
+    return [a, shift(first27(last), 7)];
   }
   function runWorker(request) {
     return new Promise((resolve, reject) => {
@@ -223,10 +226,17 @@ const Planner = (() => {
     grid.style.setProperty("--weeks", days.length / 7);
     grid.setAttribute("role", "group");
     grid.setAttribute("aria-label", I18n.translate("Monatskalender"));
-    for (const wd of Array.from({length:7}, (_,i) => new Date(2024,0,1+i).toLocaleDateString(I18n.locale,{weekday:"short"})))
+    const show27=state.prefs.month_kw27===true;
+    if(show27){grid.style.gridTemplateColumns="3em repeat(7,minmax(0,1fr))";grid.append(element("span","weekday","KW"))}
+    for (const wd of Array.from({length:7}, (_,i) => new Date(2024,0,start27()+i).toLocaleDateString(I18n.locale,{weekday:"short"})))
       grid.append(element("span", "weekday", wd));
     const today = iso(new Date());
     for (const d of days) {
+      if(show27&&d.getDay()===start27()){
+        const monday27=isoRow27(d);
+        const kw=button(String(weekNumber(monday27)),"",()=>{cursor=new Date(d);viewMode="Woche";return Forms.section("events")},"weekday");
+        kw.title="KW "+weekNumber(monday27)+" · "+fullDate.format(monday27);kw.style.padding="0";grid.append(kw);
+      }
       const key = iso(d), rows = byDay.get(key);
       const cell = button(fullDate.format(d), "", e => {
         clearTimeout(pending);
@@ -560,7 +570,7 @@ const Planner = (() => {
     const monthYear = { month:"long", year:"numeric" };
     const label = mode === "Monat" ? cursor.toLocaleDateString(I18n.locale, monthYear)
       : mode === "Tag" ? headingFor(cursor)
-      : new Intl.DateTimeFormat(I18n.locale, { day:"numeric", month:"short", year:"numeric" }).formatRange(days[0], days.at(-1))+(weekly?" · "+tr("KW")+" "+weekNumber(a):"");
+      : new Intl.DateTimeFormat(I18n.locale, { day:"numeric", month:"short", year:"numeric" }).formatRange(days[0], days.at(-1))+(weekly?" · "+tr("KW")+" "+weekNumber(isoRow27(a)):"");
     const modes = element("div", "calendar-modes");
     modes.setAttribute("role","group"); modes.ariaLabel = I18n.translate("Kalenderansicht");
     for (const name of ["Tag","3 Tage","Arbeitswoche","Woche","Monat"]) {

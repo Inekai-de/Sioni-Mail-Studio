@@ -1372,7 +1372,7 @@ const MailTools = (() => {
   async function headers(id) {
     modal(I18n.translate("Original-Kopfzeilen"), Reader.headerPanel({id, open:true, text:null, pending:null}, true));
   }
-  async function pages26(file,visit){
+  async function pages26(file,visit,include=null){
     const data=await call("previewAttachment",{id:file.id});
     if(data.kind!=="pdf"||data.truncated)throw Error("Keine vollständige PDF");
     const task=await MailDocuments.pdfDocument(data.data);
@@ -1380,10 +1380,23 @@ const MailTools = (() => {
       const no=new Promise((_,reject)=>{task.onPassword=()=>reject(Error("Kennwortschutz"))});
       const doc=await Promise.race([task.promise,no]);
       if(visit)for(let i=1;i<=doc.numPages;i++){
+        if(include&&!include.has(i))continue;
         const page=await doc.getPage(i);try{await visit(page,i)}finally{page.cleanup()}
       }
       return doc.numPages
     }finally{await task.destroy()}
+  }
+  function pageSet27(input,total){
+    if(!input.trim())return null;
+    const set=new Set();
+    for(const part of input.split(",")){
+      const match=part.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+      if(!match)throw Error("Seiten als 1, 3–5 angeben.");
+      const start=+match[1],end=+(match[2]||match[1]);
+      if(start<1||end<start||end>total)throw Error("Seitenbereich außerhalb von 1 bis "+total);
+      for(let n=start;n<=end;n++)set.add(n);
+    }
+    return set;
   }
   async function bundle26(id,kind){
     const box=document.createElement("div"),options=[];box.className="poll-panel";
@@ -1392,6 +1405,7 @@ const MailTools = (() => {
       const label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;
       label.className="check";label.append(c,t);box.append(label);options.push({c,id})
     };
+    const mail27=document.createElement("input");mail27.type="checkbox";mail27.checked=true;
     if(kind==="thread"){
       const list=[];let batch;
       do{batch=await call("conversation",{id,offset:list.length});list.push(...batch)}while(batch.length===100);
@@ -1401,17 +1415,35 @@ const MailTools = (() => {
         if(r.body_state&&r.body_state!=="full")note("Ausgelassen · "+title);else add(r.id,title)
       }
     }else{
-      const m=await call("message",{id});note("1 · "+m.subject+" · E-Mail");
+      const m=await call("message",{id});const l=document.createElement("label");l.className="check";l.append(mail27,"Begleitmail · "+m.subject);box.append(l);
       for(const f of m.attachments||[]){
         if(!/\.pdf$/i.test(f.filename)&&f.content_type!=="application/pdf"){note("Ausgelassen · "+f.filename);continue}
-        try{const n=await pages26(f);add(f.id,(options.length+2)+" · "+f.filename+" · "+n+" Seiten")}
+        try{
+          const n=await pages26(f);add(f.id,f.filename+" · "+n+" Seiten");
+          const item=options.at(-1),line=document.createElement("div"),input=document.createElement("input");
+          line.className="toolrow";input.placeholder="Alle Seiten oder 1, 3–5";input.ariaLabel="Seiten · "+f.filename;input.maxLength=256;input.style.minWidth="0";
+          const entry=document.createElement("div");entry.append(item.c.closest("label"),line);box.append(entry);
+          Object.assign(item,{input,n,entry});
+          const move=delta=>{
+            const i=options.indexOf(item),other=options[i+delta];if(!other)return;
+            if(delta<0)other.entry.before(entry);else other.entry.after(entry);
+            options[i]=other;options[i+delta]=item;
+            line.querySelectorAll("button")[delta<0?0:1].focus();
+          };
+          line.append(input,button("↑","",()=>move(-1)),button("↓","",()=>move(1)));
+          line.querySelectorAll("button").forEach((b,i)=>b.ariaLabel=i?"Nach unten":"Nach oben")
+        }
         catch(e){note("Ausgelassen · "+f.filename+" · "+e.message)}
       }
     }
     modal(kind==="pdf"?"E-Mail und PDF-Anlagen":"Unterhaltung drucken",box,async()=>{
       const parts26=options.filter(x=>x.c.checked).map(x=>x.id);
       if(!parts26.length)throw Error("Bitte mindestens einen Eintrag wählen.");
-      await call("window",{mode:"print",seed:{id,bundle26:kind,parts26}})
+      const pages27={};
+      for(const o of options)if(o.c.checked&&o.input){
+        const pages=pageSet27(o.input.value,o.n);if(pages)pages27[o.id]=[...pages];
+      }
+      await call("window",{mode:"print",seed:{id,bundle26:kind,parts26,pages27,mail27:mail27.checked}})
     },"Druckvorschau")
   }
   async function printView(id) {
@@ -1441,6 +1473,10 @@ const MailTools = (() => {
       esc(dateTime(message.date)) +
       "</p><hr>" +
       clean.markup;
+    if(seed.selection27){
+      clean.markup=(seed.headers27?"<h1>"+esc(message.subject)+"</h1><p>"+esc(message.sender)+" · "+esc(dateTime(message.date))+"</p>":"")+"<pre style='white-space:pre-wrap'>"+esc(seed.selection27)+"</pre>";
+      clean.urls=[];clean.css="";
+    }
     if(bundle==="thread"){
       const pieces=[];
       for(const mid of seed.parts26){
@@ -1451,6 +1487,7 @@ const MailTools = (() => {
       }
       Object.assign(clean,{markup:pieces.join("<hr>"),css:"",urls:[]});
     }else if(bundle==="pdf"){
+      if(seed.mail27===false)Object.assign(clean,{markup:"",css:"",urls:[]});
       let pixels=0;
       for(const aid of seed.parts26){
         const file=message.attachments.find(a=>a.id===aid);if(!file)throw Error("Anlage fehlt.");
@@ -1459,9 +1496,9 @@ const MailTools = (() => {
           pixels+=viewport.width*viewport.height;if(pixels>40000000)throw Error("Druckauftrag zu groß. Bitte weniger Anlagen wählen.");
           canvas.width=viewport.width;canvas.height=viewport.height;
           await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-          clean.markup+="<section style='break-before:page'><p>"+esc(file.filename)+" · "+n+"</p><img style='max-width:100%;max-height:90vh' src='"+canvas.toDataURL("image/png")+"'></section>";
+          clean.markup+="<section style='"+(clean.markup?"break-before:page":"")+"'><p>"+esc(file.filename)+" · "+n+"</p><img style='max-width:100%;max-height:90vh' src='"+canvas.toDataURL("image/png")+"'></section>";
           canvas.width=canvas.height=0;
-        });
+        },seed.pages27?.[aid]?new Set(seed.pages27[aid]):null);
       }
     }
     let frame = null, html = "", loaded = {};

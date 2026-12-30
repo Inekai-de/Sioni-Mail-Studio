@@ -4,10 +4,11 @@
 const SearchProfiles=(()=>{
   const title=()=>tr("Postfächer und Archive auswählen");
   const profiles=()=> (state.prefs.saved_searches||[]).filter(s=>s.filters?.search_profile);
-  const same=(left,right)=>["accounts","archives"].every(k=>Array.isArray(left?.[k])&&
-    Array.isArray(right?.[k]) && left[k].length===right[k].length && left[k].every(id=>right[k].includes(id)));
+  const keys27=["accounts","archives","dynamic","folders","trees","sent"];
+  const same=(left,right)=>!!left&&!!right&&(left.trash||"")===(right.trash||"")&&keys27.every(k=>(left[k]||[]).length===(right[k]||[]).length&&(left[k]||[]).every(id=>right[k]?.includes(id)));
   function label(p){
     const name=profiles().find(s=>same(s.filters.search_profile,p))?.name;
+    if(!name&&p&&(p.folders?.length||p.dynamic?.length||p.sent?.length||p.trees?.length))return "Suchbereiche · "+keys27.reduce((sum,k)=>sum+(p[k]?.length||0),0);
     return name?tr("Suchprofil · {name}",{name}):
       tr("Postfächer {accounts} · Archivordner {archives}",{accounts:p?.accounts?.length||0,archives:p?.archives?.length||0});
   }
@@ -20,7 +21,7 @@ const SearchProfiles=(()=>{
     for(const entry of saved)source.add(new Option(entry.name,entry.id));
     if(saved.length){sourceLabel.append(tr("Suchbereich aus Profil übernehmen"),source);body.append(sourceLabel);}
     const hint=document.createElement("small");
-    hint.textContent=tr("Postfächer ohne Archive. Wähle jeden gewünschten Archivordner separat aus.");
+    hint.textContent=tr("Postfächer ohne Archive. Einzelordner und weitere Bereiche werden hinzugefügt.");
     const area=document.createElement("div");
     area.className="recipient-book-options";
     body.append(hint,area);
@@ -37,16 +38,38 @@ const SearchProfiles=(()=>{
     for(const account of state.accounts)add("accounts",account.id,account.email);
     if(archives.length)header(tr("Archive"));
     for(const f of archives)add("archives",f.id,[f.account||tr("Lokale Ordner"),f.folder_path].join(" · "));
+    header("Alle Archive einschließlich neuer Monate");
+    for(const a of state.accounts)add("dynamic",a.id,a.email);
+    header("Gesendete zusätzlich einschließen");
+    for(const a of state.accounts)add("sent",a.id,a.email);
+    const trash=document.createElement("select");
+    trash.ariaLabel="Papierkorb im Suchprofil";
+    for(const [key,text] of [["","Papierkorb · Standard"],["yes","Papierkorb einbeziehen"],["no","Papierkorb ausschließen"]])trash.add(new Option(text,key));
+    body.insertBefore(trash,area);
+    header("Einzelordner");
+    const owners=new Map(state.accounts.map(a=>[a.id,a.email]));
+    for(const f of state.folders||[]){
+      if(f.pending_op)continue;
+      add("folders",f.id,(f.path||f.name)+" · "+(owners.get(f.account_id)||"Lokal"));
+      const item=choices.at(-1),sub=document.createElement("input"),label=document.createElement("label");
+      sub.type="checkbox";label.className="check";label.append(sub,"Mit Unterordnern");
+      area.append(label);item.sub=sub;label.hidden=true;item.box.onchange=()=>{label.hidden=!item.box.checked;if(!item.box.checked)sub.checked=false};
+    }
     const unavailable=document.createElement("small");unavailable.setAttribute("role","status");body.append(unavailable);
     function load(p){
-      for(const {box,key,id} of choices)box.checked=Array.isArray(p?.[key]) && p[key].includes(id);
+      trash.value=p?.trash||"";
+      for(const {box,key,id,sub} of choices){
+        box.checked=!!p?.[key]?.includes(id);
+        if(sub){sub.checked=!!p?.trees?.includes(id);box.checked||=sub.checked;box.onchange()}
+      }
       const changed=p&&!same(p,value());
       unavailable.hidden=!changed;
       unavailable.textContent=changed?tr("Ein Suchbereich fehlt. Bitte die Auswahl prüfen."):"";
     }
     function value(){
       const p={accounts:[],archives:[]};
-      for(const {box,key,id} of choices)if(box.checked)p[key].push(id);
+      for(const {box,key,id,sub} of choices)if(box.checked)(p[sub?.checked?"trees":key]??=[]).push(id);
+      if(trash.value)p.trash=trash.value;
       return p;
     }
     source.onchange=()=>load(saved.find(x=>x.id===source.value)?.filters.search_profile);
@@ -55,7 +78,7 @@ const SearchProfiles=(()=>{
     load(initial);
     function read(){
       const p=value();
-      if(!(p.accounts.length||p.archives.length))throw Error(tr("Wähle mindestens ein Postfach oder einen Archivordner."));
+      if(!(keys27.some(k=>p[k]?.length)))throw Error(tr("Wähle mindestens einen Bereich."));
       return p;
     }
     return {body,read};

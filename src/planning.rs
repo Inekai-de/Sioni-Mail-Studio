@@ -44,6 +44,14 @@ fn date(s: &str) -> Result<NaiveDate> {
     );
     Ok(d)
 }
+fn interval27(value:&str)->Option<(&str,i32,bool)>{
+    let mut parts=value.split(':');
+    let unit=parts.next()?;
+    let count=parts.next()?.parse::<i32>().ok()?;
+    let done=match parts.next()?{"done"=>true,"due"=>false,_=>return None};
+    (matches!(unit,"weeks"|"months") && (1..=99).contains(&count) && parts.next().is_none()).then_some((unit,count,done))
+}
+
 fn next_date(
     current: NaiveDate,
     anchor: NaiveDate,
@@ -55,6 +63,21 @@ fn next_date(
         d.checked_add_days(Days::new(n))
             .context("Der nächste Termin liegt außerhalb des Datumsbereichs.")
     };
+    if let Some((unit,count,done))=interval27(repeat){
+        let base=if done{today}else{anchor};
+        let cutoff=if done{today}else{after};
+        if unit=="weeks"{
+            let step=i64::from(count)*7;
+            return add(base,(((cutoff-base).num_days().max(0)/step+1)*step) as u64)
+        }
+        let delta=(cutoff.year()-base.year())*12+cutoff.month() as i32-base.month() as i32;
+        let mut offset=(delta/count).max(1)*count;
+        loop {
+            let next=base.checked_add_months(Months::new(offset as u32)).context("Datum außerhalb des gültigen Bereichs.")?;
+            if next>cutoff{return Ok(next)}
+            offset+=count;
+        }
+    }
     match repeat {
         "daily" => add(after, 1),
         "weekdays" => {
@@ -147,7 +170,7 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
         matches!(
             repeat,
             "" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly" | "quarterly" | "fortnight"
-        ),
+        ) || interval27(repeat).is_some(),
         "Unbekannte Aufgabenwiederholung."
     );
     ensure!(
@@ -727,6 +750,10 @@ mod tests {
 fn intervals26_keep_anchor() -> Result<()> {
     let date=|y,m,d|NaiveDate::from_ymd_opt(y,m,d).unwrap();
     let w=date(2026,12,30);
+    assert_eq!(next_date(date(2027,1,1),date(2027,1,1),"weeks:2:done",date(2027,1,4))?,date(2027,1,18));
+    assert_eq!(next_date(date(2027,1,1),date(2027,1,1),"weeks:2:due",date(2027,1,4))?,date(2027,1,15));
+    assert_eq!(next_date(date(2027,2,28),date(2026,12,31),"months:2:due",date(2027,2,28))?,date(2027,4,30));
+    assert!(interval27("weeks:0:done").is_none());
     assert_eq!(next_date(w,w,"fortnight",w)?,date(2027,1,13));
     let anchor=date(2023,11,30);
     let leap=next_date(anchor,anchor,"quarterly",anchor)?;

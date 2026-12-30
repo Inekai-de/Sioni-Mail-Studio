@@ -61,8 +61,10 @@ const ContactBook = (() => {
         });box.append(b)
       }
       modal("Ausgeblendete Adressen",box)
-    }),button("Doppelte Kontakte","contacts",async()=>{
-      const api=(merge26,args={})=>call("contactListTools",{merge26,...args}),{people,undo}=await api("preview");
+    }),button("Doppelte Kontakte","contacts",async function duplicates27(){
+      const api=(merge26,args={})=>call("contactListTools",{merge26,...args}),{people,undo,count,exceptions=[]}=await api("preview");
+      const ignored=new Set(exceptions.map(x=>x.a+"-"+x.b)),byId=new Map(people.map(c=>[c.id,c]));
+      const refresh=async()=>{await loadContacts();await duplicates27()};
       const box=node("div","poll-panel"),seen=new Map(),pairs=new Set();
       const compare=(a,b)=>{
         const body=node("div","poll-panel"),choose={};
@@ -75,16 +77,41 @@ const ContactBook = (() => {
             r.onchange=()=>choose[k]=second;l.append(r,v[k]||"–");line.append(l)
           }body.append(line)
         }
-        body.append(node("small","","Alle Mailadressen und Listen bleiben erhalten. Foto und weitere Angaben stammen von der linken Karte. Nur die letzte Zusammenführung kann rückgängig gemacht werden."));
-        modal("Lokale Kontakte vergleichen",body,async()=>{await api("apply",{left:a.id,right:b.id,a,b,choose});await loadContacts()},"Zusammenführen")
+        let photo27=a.photo_key?"left":b.photo_key?"right":"none";
+        if(a.photo_key||b.photo_key){
+          const line=node("div","toolrow");body.append(node("strong","","Kontaktfoto"),line);
+          for(const [key,c] of [["left",a],["right",b],["none",null]]){
+            if(c&&!c.photo_key)continue;
+            const l=node("label","check"),r=node("input");r.type="radio";r.name="photoChoice27";r.checked=photo27===key;
+            r.onchange=()=>photo27=key;l.append(r,c?avatar(c,false,pictures):"Kein Foto");l.title=c?.name||"Kein Foto";r.ariaLabel=l.title;line.append(l);
+          }
+        }
+        const both=node("input");both.type="checkbox";
+        if(a.notes&&b.notes&&a.notes.trim()!==b.notes.trim()){
+          const label=node("label","check"),preview=node("div","",a.notes.trim()+"\n\n"+b.notes.trim());
+          preview.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:8em;overflow:auto";
+          both.checked=true;label.append(both,"Beide Notizen behalten");body.append(label,preview);
+          both.onchange=()=>{preview.hidden=!both.checked;for(const r of body.querySelectorAll('[name="merge26notes"]'))r.disabled=both.checked};both.onchange();
+        }
+        body.append(node("small","","Alle Mailadressen und Listen bleiben erhalten. Weitere Angaben stammen von der linken Karte. Bis zu zehn Schritte werden lokal gespeichert."),
+          button("Sind verschiedene Personen","close",async()=>{await api("ignore",{left:a.id,right:b.id});await duplicates27()}));
+        modal("Lokale Kontakte vergleichen",body,async()=>{await api("apply",{left:a.id,right:b.id,a,b,choose,photo27,both27:both.checked});await loadContacts()},"Zusammenführen")
       };
-      if(undo)box.append(button("Letzte Zusammenführung rückgängig","undo",async()=>{await api("undo");await loadContacts();$("#dialog").close()}));
+      if(undo)box.append(button("Letzte Zusammenführung rückgängig · "+count,"undo",async()=>{await api("undo");await refresh()}),
+        button("Verlauf löschen …","trash",()=>confirmBox("Verlauf löschen","Danach lassen sich diese Zusammenführungen nicht mehr zurücknehmen.",async()=>{await api("clear");await duplicates27()})));
+      if(exceptions.length){
+        const d=node("details");d.append(node("summary","","Ausnahmen · "+exceptions.length));
+        for(const {a,b} of exceptions){
+          const name=id=>byId.get(id)?.name||byId.get(id)?.email||"Kontakt "+id;
+          d.append(button(name(a)+" / "+name(b)+" · Wieder prüfen","restore",async()=>{await api("restore",{left:a,right:b});await duplicates27()}))
+        }box.append(d)
+      }
       for(const c of people){
         const keys=[c.email,c.home_email,c.work_email,...(c.other_emails||[])].filter(Boolean).map(x=>x.trim().toLowerCase());
         keys.push(...[c.phone,c.mobile,c.work_phone].map(x=>(x||"").replace(/\D/g,"")).filter(x=>x.length>=6));
         for(const key of new Set(keys)){
           const a=seen.get(key);if(!a){seen.set(key,c);continue}
-          const id=a.id+"-"+c.id;if(pairs.has(id))continue;pairs.add(id);
+          const id=Math.min(a.id,c.id)+"-"+Math.max(a.id,c.id);if(ignored.has(id)||pairs.has(id))continue;pairs.add(id);
           box.append(button((a.name||a.email)+" / "+(c.name||c.email)+" · "+key,"contacts",()=>compare(a,c)))
         }
       }

@@ -1,3 +1,12 @@
+# Sioni Mail Studio 2.7
+
+- In der Seitenleiste zwischen allen Ordnern, Ordnern mit ungelesenen Nachrichten und den zehn zuletzt aktiven Eingangsordnern wechseln. Entscheidend ist das jüngste Nachrichtendatum.
+- In der erweiterten Suche einzelne Ordner, Unterordner, gesendete Nachrichten und dynamische Archive kombinieren. Die Papierkorb-Einstellung gilt je Suchprofil. Unter „Technische Kopfzeilen“ nach Delivered-To oder Message-ID suchen, soweit die Kopfzeilen lokal vorliegen.
+- Eine Textauswahl per Rechtsklick drucken. Bei PDF-Anlagen Seitenbereiche eingeben, Dateien mit den Pfeiltasten im Dialog sortieren und die Begleitmail bei Bedarf abwählen.
+- Beim Zusammenführen lokaler Kontakte Foto und beide Notizen übernehmen. Ausnahmen für gemeinsame Telefonnummern speichern. Bis zu zehn Zusammenführungen lassen sich in umgekehrter Reihenfolge zurücknehmen, wenn Kontakte und Listen unverändert sind.
+- Unter Kalendernavigation Wochenbeginn und KW-Spalte für die Monatsansicht einstellen. Die KW entspricht dem Montag der Zeile. Für lokale Aufgaben Intervalle von 1 bis 99 Wochen oder Monaten ab Fälligkeit oder Erledigung wählen.
+- In der Speicherübersicht nach Spalten sortieren und mit der Lupe einzelne Ordner prüfen. Ab 100 Treffern weitere Seiten laden. Drei Archivfristen vergleichen. Ein Verschieben innerhalb desselben Postfachs schafft keinen Serverplatz.
+
 # Sioni Mail Studio 2.6
 
 - In der Nachrichtenliste über das Kästchen am Datum einen Abschnitt auswählen. Das Menü neben „Alle auswählen“ trennt geladene Nachrichten und alle Treffer. Die Gruppierung „Ungelesene zuerst“ lässt sich je Ansicht wählen.

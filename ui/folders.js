@@ -460,7 +460,29 @@ const FolderNav = (() => {
     const searches = state.prefs.saved_searches || [];
     const mailboxes = document.createElement("div");
     mailboxes.className = "mailbox-sections";
-    sc.append(mailboxes);
+    const mode27=document.createElement("select");
+    mode27.ariaLabel="Ordneransicht";mode27.style.cssText="width:100%;margin:4px 0";
+    for(const [key,text] of [["all","Alle Ordner"],["unread","Mit ungelesenen Mails"],["recent","Zuletzt aktiv"]])mode27.add(new Option(text,key));
+    mode27.value=sessionStorage.folderMode27||"all";
+    mode27.onchange=()=>{sessionStorage.folderMode27=mode27.value;folders()};
+    sc.append(mode27,mailboxes);
+    if(mode27.value!=="all"){
+      const draw27=items=>{
+        const owners=new Map(state.accounts.map(x=>[x.id,x.email]));
+        for(const f of items){
+          const title=(f.path||f.name)+" · "+(owners.get(f.account_id)||tr("Lokale Ordner"));
+          const b=row(mailboxes,title,"folder",()=>open(f),state.folder===f.id,f.available_unread??f.unread);
+          b.title=title;
+        }
+        if(!items.length)mailboxes.textContent="Keine passenden Ordner";
+      };
+      if(mode27.value==="unread")draw27(state.folders.filter(f=>(f.available_unread??f.unread)>0||state.folder===f.id));
+      else call("studio16",{op:"recent27"}).then(rows=>{
+        if(!mailboxes.isConnected||AppLock.locked)return;
+        const map=new Map(state.folders.map(f=>[f.id,f]));
+        draw27(rows.filter(r=>r.latest).map(r=>map.get(r.id)).filter(Boolean).slice(0,10));
+      }).catch(e=>{mailboxes.textContent=e.message});
+    }else{
     for (const owner of [
       ...state.accounts,
       { id: 0, email: I18n.translate("Lokale Ordner") },
@@ -652,6 +674,7 @@ const FolderNav = (() => {
         savedSearch(searchSection.body, search);
     }
     SidebarOrder.arrange(mailboxes, "mailboxes");
+    }
     const common = section(sc, I18n.translate("Gemeinsame Ansichten"), "shared", true);
     for (const [name, kind, ic] of builtins)
       row(

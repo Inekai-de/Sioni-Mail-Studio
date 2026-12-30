@@ -22,6 +22,18 @@ pub(crate) fn clause(profile:&Value)->String {
     if !archives.is_empty(){
         branches.push(format!("(f.id IN ({archives}) AND {})",crate::pdf_search::ARCHIVE_FOLDERS));
     }
+    for key in ["folders","trees","sent","dynamic"] {
+        let Some(list)=profile.get(key) else {continue};
+        let Some(values)=ids(list) else {return "0".into()};
+        if values.is_empty(){continue}
+        branches.push(match key {
+            "folders"=>format!("f.id IN ({values})"),
+            "trees"=>format!("f.id IN ({values}) OR EXISTS(SELECT 1 FROM folders root WHERE root.id IN ({values}) AND root.account_id IS f.account_id AND (CASE WHEN coalesce(root.remote_name,'')<>'' THEN instr(f.remote_name,root.remote_name||coalesce(nullif(root.delimiter,''),'/'))=1 ELSE instr(f.name,root.name||'/')=1 END))"),
+            "sent"=>format!("(f.kind='sent' AND f.account_id IN ({values}))"),
+            _=>format!("(f.account_id IN ({values}) AND f.id IN (SELECT id FROM searchable_archives126) AND NOT EXISTS(SELECT 1 FROM pending_folder_creates pc WHERE pc.folder_id=f.id))"),
+        });
+    }
+    if profile["trash"]=="no"{for clause in &mut branches{*clause=format!("({clause}) AND f.kind<>'trash' AND f.trash_root IS NULL")}}
     if branches.is_empty(){return "0".into();}
     format!("({}) AND f.id NOT IN (SELECT source FROM import_folder_merges UNION ALL SELECT folder FROM hidden_outlook_folders)",branches.join(" OR "))
 }
@@ -58,6 +70,11 @@ mod tests {
             let mut selected=found[group].as_array().unwrap().iter().map(|r|r["message_id"].as_i64().unwrap()).collect::<Vec<_>>();
             selected.sort_unstable();
             assert_eq!(selected,vec![1,2,6]);
+        }
+        for (extra,expected) in [(json!({"folders":[1,2]}),vec![1,2,11,12]),(json!({"dynamic":[1]}),vec![4,14]),(json!({"trees":[5]}),vec![5,6,7,15,16,17])]{
+            let mut input=json!({"kind":"all","search_profile":{"accounts":[],"archives":[]}});
+            input["search_profile"].as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            let mut v=selection_ids(&db,&input)?;v.sort();assert_eq!(v,expected);
         }
         let restored:Value=serde_json::from_str(&a.to_string())?;
         assert_eq!(restored["search_profile"],profile);
