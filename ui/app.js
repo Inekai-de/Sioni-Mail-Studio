@@ -1221,15 +1221,18 @@ function drawRows(appendOnly = false) {
       if (e.target.closest(".row-star")) return MailFavorites.choose([m.id]);
       if (e.target.closest(".thread-count"))
         return Mail14.expand(b,m);
-      if (Deletion.active || e.ctrlKey || e.metaKey || e.shiftKey) {
-        return Deletion.toggle(m.id, e.shiftKey);
+      if (Deletion.explicit || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest(".row-check")) {
+        return Deletion.toggle(m.id, e.shiftKey, e.ctrlKey || e.metaKey);
+      }
+      if (Deletion.active) {
+        Deletion.single(m.id);
+        return drawRows();
       }
       await selectRow(true);
     });
     async function selectRow(reveal) {
       MailNavigation.rememberSearch();
-      state.checked = new Set([m.id]);
-      state.selected = m.id;
+      Deletion.single(m.id);
       Deletion.bar();
       for (const row of target.querySelectorAll('.mailrow.active, .mailrow[aria-selected="true"]')) {
         if (row !== b) {
@@ -1269,7 +1272,7 @@ function drawRows(appendOnly = false) {
         if (!Deletion.active && next.classList.contains("mailrow")) await next.selectMail(false);
         return;
       }
-      if (e.key === " ") { e.preventDefault(); return Deletion.toggle(m.id, e.shiftKey); }
+      if (e.key === " ") { e.preventDefault(); return Deletion.toggle(m.id, e.shiftKey, e.ctrlKey || e.metaKey); }
       if (e.key === "Enter") {
         e.preventDefault();
         return openMessage(m).catch(showError);
@@ -1281,7 +1284,7 @@ function drawRows(appendOnly = false) {
       e.preventDefault();
       Reader.cancelAutoRead();
       state.selected = m.id;
-      if (!state.checked.has(m.id)) state.checked = new Set([m.id]);
+      if (!state.checked.has(m.id)) Deletion.single(m.id);
       drawRows();
       MailNavigation.rememberSearch();
       messageMenu(m, [...state.checked]);

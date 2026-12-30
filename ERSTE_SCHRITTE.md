@@ -3,7 +3,7 @@
 ## Installation oder Update
 
 1. Lade das Setup und die SHA-256-Liste aus derselben Veröffentlichung herunter.
-2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.5_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
+2. Öffne PowerShell im Downloadordner. Führe `Get-FileHash .\Sioni_Mail_Studio_2.5.1_Setup_Windows_x64.exe -Algorithm SHA256` aus und vergleiche die vollständige Ausgabe des Hashwerts mit dem Eintrag für das Setup. Bei Abweichung die Datei nicht ausführen.
 3. Sichere ein vorhandenes Profil vollständig und schließe Sioni. Für ein Update verwende den bisherigen Installationsordner.
 4. Öffne nach der Installation zuerst ein Testprofil. Prüfe Posteingang, Kalender und Anhänge, bevor du mit produktiven Daten arbeitest.
 
@@ -39,6 +39,10 @@ Bei der Nachrichtenvorlage mit Anlagen werden lokale Kopien in der Profildatenba
 Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzliche Tage wählen. Einzelne Zeiten und Orte lassen sich anpassen. Für die Abstimmung mindestens zwei Zeiten mit gemeinsamem Ort wählen. Die Umfrage ersetzt die offene Eingabe. Bei eigenen synchronisierten CalDAV-Einzelterminen ohne Teilnehmer im Onlinemodus arbeiten. Netzwerkfehler können Teilerfolge verursachen. Vor erneutem Anlegen den Serverstand prüfen. Microsoft To Do erfordert Schreibrechte, damit du vorhandene Schritte abhaken oder wieder öffnen kannst.
 
 Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.
+
+## Hinweise zu 2.5.1
+
+Klicke auf die erste Mail und dann mit gedrückter Umschalttaste auf die letzte. Ein weiterer Umschaltklick erweitert oder verkürzt den Bereich. Mit Strg + Umschalt + Klick fügst du einen Bereich hinzu.
 
 ## Hinweise zu 2.5
 

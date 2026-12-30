@@ -1,6 +1,6 @@
 "use strict";
 const Deletion = (() => {
-  let selecting = false, anchor = 0, revision = 0, scopeKey = "", working = false;
+  let selecting = false, explicitMode = false, anchor = 0, revision = 0, scopeKey = "", working = false;
   const owner = () => state.account || (state.localScope ? 0 : -1);
   const scope = () => ({owner: owner(), folder: state.folder || 0});
   const ownerName = (id) => id < 0 ? I18n.translate("Alle Postfächer und lokale Ordner") :
@@ -12,13 +12,13 @@ const Deletion = (() => {
     if (key === scopeKey) return;
     scopeKey = key;
     revision++;
-    selecting = false;
+    selecting = explicitMode = false;
     anchor = 0;
     state.checked.clear();
   }
   function reset() {
     revision++;
-    selecting = false;
+    selecting = explicitMode = false;
     anchor = 0;
     state.checked.clear();
   }
@@ -26,7 +26,7 @@ const Deletion = (() => {
     Reader.cancelAutoRead();
     clearTimeout(compactOpenTimer);
     reset();
-    selecting = on;
+    selecting = explicitMode = on;
     if (!on && state.selected) state.checked.add(state.selected);
     drawRows();
     $(".delete-tools .select-mode")?.focus();
@@ -47,19 +47,33 @@ const Deletion = (() => {
     }
     bar();
   }
-  function toggle(id, range = false) {
+  function single(id) {
+    revision++;
+    anchor = state.selected = id;
+    state.checked = new Set([id]);
+  }
+  function toggle(id, range = false, additive = false) {
     Reader.cancelAutoRead();
     clearTimeout(compactOpenTimer);
     revision++;
     const wasSelecting = selecting;
     selecting = true;
-    const ordered = range ? state.list.map(m => m.id) : [];
-    const a = ordered.indexOf(anchor || state.selected), b = ordered.indexOf(id);
-    if (a >= 0 && b >= 0) {
-      for (const n of ordered.slice(Math.min(a,b), Math.max(a,b)+1)) state.checked.add(n);
-    } else if (state.checked.has(id)) state.checked.delete(id);
-    else state.checked.add(id);
-    anchor = id;
+    if (range) {
+      // Work on the ordered mail list, including virtualized rows outside the viewport.
+      const list = state.list;
+      const start = anchor || state.selected;
+      const a = list.findIndex(m => m.id === start);
+      const b = list.findIndex(m => m.id === id);
+      if (b < 0) return;
+      if (!additive) state.checked.clear();
+      anchor = a < 0 ? id : start;
+      const first = a < 0 ? b : Math.min(a,b);
+      for (let i = first; i <= Math.max(a,b); i++) state.checked.add(list[i].id);
+    } else {
+      anchor = id;
+      if (state.checked.has(id)) state.checked.delete(id);
+      else state.checked.add(id);
+    }
     if (wasSelecting) paintSelection(range ? null : id);
     else drawRows();
   }
@@ -70,6 +84,7 @@ const Deletion = (() => {
     if (token !== revision || target !== $(".rows")) return;
     const wasSelecting = selecting;
     selecting = true;
+    anchor = 0;
     state.checked = new Set(ids);
     if (wasSelecting) paintSelection();
     else drawRows();
@@ -168,7 +183,7 @@ const Deletion = (() => {
             (!state.selected || state.selected === original) && order.includes(anchorId)) {
           state.selected = followingMail(order,anchorId,removed);
           if (!state.checked.size) {
-            selecting = false;
+            selecting = explicitMode = false;
             anchor = state.selected;
             if (state.selected) state.checked.add(state.selected);
           }
@@ -264,6 +279,6 @@ const Deletion = (() => {
     return [[kind === "junk" ? I18n.translate("Spamordner leeren") : I18n.translate("Papierkorb leeren"), "trash",
       () => whole(kind, {owner, folder:aggregate ? 0 : f.id}, f.name)]];
   }
-  return {syncScope, reset, setMode, toggle, all, check, bar, selected, restore, readerActions, updateReaderActions, whole, folderChoice,
-    get active() { return selecting; }};
+  return {syncScope, reset, setMode, single, toggle, all, check, bar, selected, restore, readerActions, updateReaderActions, whole, folderChoice,
+    get explicit() { return explicitMode; }, get active() { return selecting; }};
 })();

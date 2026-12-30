@@ -1,3 +1,9 @@
+# Sioni Mail Studio 2.5.1
+
+- Umschaltklick markiert den Bereich zwischen der Ausgangsmail und dem angeklickten Ziel. Ein weiterer Umschaltklick verkleinert oder erweitert diesen Bereich.
+- Ein Rechtsklick auf eine bisher nicht ausgewählte Mail setzt den Ausgangspunkt neu. Strg + Umschalt + Klick fügt einen Bereich hinzu.
+- Im ausdrücklich aktivierten Modus „Auswählen“ bleiben einzelne Zeilen per Klick an- und abwählbar.
+
 # Sioni Mail Studio 2.5
 
 - Nachrichtenaktionen nach Themen durchsuchen, vier Schnellaktionen anpassen und bei Mehrfachauswahl passende Befehle verwenden.
