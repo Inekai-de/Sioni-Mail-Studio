@@ -767,6 +767,8 @@ CREATE INDEX IF NOT EXISTS labels14_name ON labels14(label,mid);
 CREATE TABLE IF NOT EXISTS rule_runs14(id INTEGER PRIMARY KEY,stamp TEXT,rule TEXT,mid INTEGER,summary TEXT);
 CREATE TABLE IF NOT EXISTS undo14(id INTEGER PRIMARY KEY,stamp TEXT,items TEXT);
 CREATE INDEX IF NOT EXISTS received14 ON messages(unixepoch(date) DESC,id DESC);
+CREATE INDEX IF NOT EXISTS storage29size ON messages(size DESC,id);
+CREATE INDEX IF NOT EXISTS storage29date ON messages(date,id);
 CREATE INDEX IF NOT EXISTS size14 ON messages(size DESC,unixepoch(date) DESC,id DESC);
 CREATE INDEX IF NOT EXISTS folder_date14 ON messages(folder_id,unixepoch(date) DESC,id DESC);
 CREATE INDEX IF NOT EXISTS pins14 ON mail_attention(message_id) WHERE pinned<>0;

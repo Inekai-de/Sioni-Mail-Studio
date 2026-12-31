@@ -137,6 +137,11 @@ pub(crate) fn schedule_task(db: &Connection, id: i64, done: bool, reminder: i64)
 }
 pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
     let tx = db.unchecked_transaction()?;
+    let task=save_task29(&tx,v)?;
+    tx.commit()?;
+    Ok(task)
+}
+pub(crate) fn save_task29(tx:&Connection,v:&Value)->Result<i64>{
     let id = n(v, "id");
     let old = if id > 0 {
         task_rows(&tx, id)?
@@ -284,8 +289,7 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
             params![next, task],
         )?;
     }
-    crate::task_format::seed(&tx)?;
-    tx.commit()?;
+    crate::task_format::seed(tx)?;
     Ok(task)
 }
 pub fn event_minutes(v: &Value) -> Result<Option<i64>> {

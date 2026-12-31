@@ -285,6 +285,18 @@ const ComposeTools = (() => {
     const type=tag("select");
     for(const text of ["Sichtbare Visitenkarte","VCF-Anhang","Karte und VCF-Anhang"])type.add(new Option(text));
     if(attachCard)field(box,"Einfügen als",type);
+    const basket=new Set(),basketList=tag("div");
+    if(attachCard){
+      const add=tag("button","","Kontakt zur Auswahl hinzufügen");add.type="button";
+      add.onclick=()=>{if(who.value){basket.add(who.value);type.selectedIndex=1;displayBasket()}};
+      function displayBasket(){
+        basketList.replaceChildren();type.disabled=!!basket.size;
+        for(const id of basket){
+          const c=contacts.find(v=>String(v.id)===id),b=tag("button","",c.name+" · "+c.email+" ×");b.type="button";b.onclick=()=>{basket.delete(id);displayBasket()};basketList.append(b)
+        }
+      }
+      box.append(add,basketList)
+    }
     let generation=0,ready="",card28="";
     async function draw(){
       const gen=++generation,c=contacts.find(v=>String(v.id)===who.value);
@@ -330,7 +342,15 @@ const ComposeTools = (() => {
     }
     who.onchange=wrap(draw);accent.oninput=wrap(draw);search.oninput=wrap(list);
     preview.onclick=e=>e.preventDefault();
-    modal(tr("Visitenkarte einfügen"),box,()=>{
+    modal(tr("Visitenkarte einfügen"),box,async()=>{
+      if(basket.size){
+        const files=[];search.value="";await list();
+        for(const id of basket){
+          who.value=id;await draw();if(!ready||new TextEncoder().encode(card28).length>2000000)throw Error("Kontakt oder Foto prüfen.");
+          files.push({vcard28:card28,filename:"Kontakt-"+id+".vcf",size:new TextEncoder().encode(card28).length})
+        }
+        files.forEach(f=>attachCard(f));formDone();return
+      }
       if(!ready)throw Error(tr("Bitte einen Kontakt wählen."));
       if(type.selectedIndex>0){
         if(card28.length>2000000)throw Error("Bitte ein kleineres Foto verwenden.");

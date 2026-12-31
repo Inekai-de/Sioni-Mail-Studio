@@ -1727,6 +1727,7 @@ function messageMenu(m, ids) {
 
   addGroup(tr("Details und Ausgabe"), [
     [tr("Anhänge der Auswahl speichern"), "download", () => AttachmentPreview.saveMessages(ids)],
+    ...(ids.length>1?[["Bereinigte EML-Kopien …","download",()=>Comfort28.batch29(ids)]]:[]),
     ...(ids.length===1&&m.has_attachments?[["EML-Kopie ohne ausgewählte Anlagen …","download",()=>Comfort28.eml(m)]]:[]),
     ...(ids.length>1?[["PDF-Anlagen gesammelt drucken …","print",()=>MailTools.bundle26(ids[0],"pdf",ids)]]:[]),
     [tr("Original-Kopfzeilen anzeigen"), "file", () => MailTools.headers(m.id)],

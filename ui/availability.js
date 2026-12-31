@@ -131,9 +131,22 @@ const Availability = (() => {
     title.focus();
   }
   let proposal=null;
+  const option29=(kind,id,value)=>Comfort28.api("options29",{kind,id,value});
+  function save29(){
+    return proposal?.root===state.root?{ids:proposal.ids,chosen:[...proposal.chosen],text:proposal.text||""}:null
+  }
+  function restore29(data){
+    proposal=null;
+    if(Array.isArray(data?.chosen)&&data.chosen.length&&data.chosen.length<=5&&data.chosen.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isFinite))&&Array.isArray(data.ids)&&!AppLock.locked)
+       proposal={root:state.root,ids:data.ids,chosen:new Map(data.chosen),text:data.text}
+  }
   async function recheck28(){
     if(!proposal||proposal.root!==state.root)return;
-    const {ids,chosen}=proposal;
+    const {ids,chosen,text}=proposal;
+    const norm=s=>s.replace(/\s+/g," ").trim();
+    if(text&&document.querySelector("#c-edit")&&!norm(document.querySelector("#c-edit")?.innerText||"").includes(norm(text))){
+      if(!await Planning133.confirmText("Terminvorschläge geändert","Die Zeitangaben im Text stimmen nicht mehr mit der ursprünglichen Auswahl überein. Hast du die Änderungen geprüft?","Geprüft"))throw Error("Bitte die Terminvorschläge prüfen.")
+    }
     const first=new Date(Math.min(...chosen.keys()));first.setHours(0,0,0,0);
     const last=plusDays(new Date(Math.max(...chosen.keys())),1);
     const data=await read(ids,first,last);
@@ -195,6 +208,24 @@ const Availability = (() => {
     cap.type="number";cap.min=1;cap.max=1440;cap.value=3;cap.ariaLabel="Tageslimit";cap.hidden=true;
     limit.onchange=()=>{cap.hidden=!limit.selectedIndex;cap.value=limit.selectedIndex===2?180:3};
     capLabel.append(limit,cap);panel.append(capLabel);
+    const stored=await option29("limits",0)||{},limitRows=[];
+    const limitsBox=node("details");limitsBox.append(node("summary","","Tageslimit je Kalender merken"));
+    for(const c of sources.querySelectorAll("input")){
+      const label=node("label","field",c.nextElementSibling.firstChild.textContent),mode=limit.cloneNode(true),max=cap.cloneNode();
+      mode.selectedIndex=stored[c.value]?.mode||0;max.value=stored[c.value]?.max||3;max.hidden=!mode.selectedIndex;
+      mode.onchange=()=>{max.hidden=!mode.selectedIndex;max.value=mode.selectedIndex===2?180:3};
+      label.append(mode,max);limitsBox.append(label);limitRows.push({c,mode,max})
+    }
+    const saveLimits=node("button","","Grenzen speichern");saveLimits.type="button";
+    saveLimits.onclick=wrap(async()=>{
+      const values={};
+      for(const {c,mode,max} of limitRows)if(mode.selectedIndex){
+        if(!max.checkValidity()||!+max.value)throw Error("Tageslimit prüfen.");
+        values[c.value]={mode:mode.selectedIndex,max:+max.value}
+      }
+      await option29("limits",0,values);notify("Grenzen gespeichert.")
+    });
+    limitsBox.append(saveLimits);panel.append(limitsBox);
     const chosen=new Map(),counter=node("small");
     let chosenIds=[];
     if(insert)panel.append(counter);
@@ -289,6 +320,13 @@ const Availability = (() => {
         if (force || key!==lastKey || !pending) { lastKey=key; pending=combined(options.ids,start,after,options.live); }
         const data=await pending;
         if (seq!==token || !panel.isConnected) return;
+        const limits=[];
+        for(const {c,mode,max} of limitRows)if(c.checked&&mode.selectedIndex){
+          if(!max.checkValidity()||!+max.value)throw Error("Tageslimit prüfen.");
+          const id=options.ids.find(v=>String(v)===c.value);
+          if(id!==undefined)limits.push({mode:mode.selectedIndex,max:+max.value,data:options.ids.length===1&&!options.live?data:await read([id],start,after)})
+        }
+        if(seq!==token||!panel.isConnected)return;
         const now=Date.now(), duration=Number(options.duration)*minute, days=[];
         for (let day=start; day<after; day=plusDays(day,1)) {
           const own=options.weekdays&&custom?CalendarActions.hours(day):null;
@@ -296,6 +334,7 @@ const Availability = (() => {
           const date=Planner.iso(day), next=plusDays(day,1);
           const a=+new Date(date+"T"+options.start),b=+new Date(date+"T"+options.end);
           const periods=own?TimeBuffers.windows(day).map(([m,n])=>[Math.max(a,+new Date(day).setMinutes(m)),Math.min(b,+new Date(day).setMinutes(n))]):[[a,b]];
+          if(limits.some(({mode,max,data:d})=>mode===1?(d.reserved||d.busy).filter(([x,y])=>x<+next&&y>+day).length>=max:d.busy.reduce((sum,[x,y])=>sum+Math.max(0,Math.min(+next,y)-Math.max(+day,x))/minute,0)>=max))continue;
           if(limit.selectedIndex){
             if(!cap.checkValidity()||!+cap.value)throw Error("Tageslimit von 1 bis 1440 wählen.");
             const entries=(data.reserved||data.busy).filter(([x,y])=>x<+next&&y>+day);
@@ -320,7 +359,7 @@ const Availability = (() => {
         if(chosen.size<2||chosen.size>5)throw Error("Bitte zwei bis fünf Zeiten auswählen.");
         const fmt=new Intl.DateTimeFormat(I18n.locale,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
         const text=[...chosen].sort(([x],[y])=>x-y).map(([x,y])=>"• "+fmt.format(x)+" – "+fmt.format(y)).join("\n");
-        proposal={root:state.root,ids:chosenIds,chosen:new Map(chosen)};
+        proposal={root:state.root,ids:chosenIds,text,chosen:new Map(chosen)};
         formDone();insert(text+"\n")
       },"Einfügen")
     }else modal(I18n.translate("Freie Zeiten finden"),panel);
@@ -328,5 +367,5 @@ const Availability = (() => {
     await exchange.init();
     await refresh();
   }
-  return {open,coverage,recheck28,reset28:()=>{proposal=null}};
+  return {open,coverage,recheck28,save29,restore29,reset28:()=>{proposal=null}};
 })();

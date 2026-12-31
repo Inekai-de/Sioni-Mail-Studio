@@ -260,12 +260,33 @@ const CalendarActions = (() => {
     const cat=pick(tr("Kategorie"),[["-1",tr("Keine Kategorie")],...EventEditor.categories().map(c=>["+"+c.name,c.name])],"bulk-category");
     const priority=pick(tr("Priorität"),EventEditor.levels.map(l=>[l.value,l.label]),"bulk-priority");
     const hint=document.createElement("p");hint.className="dialog-detail";panel.append(hint);
+    const begin=document.createElement("input"),finish=document.createElement("input"),preview=document.createElement("small");
+    for(const [label,field] of [["Beginn",begin],["Ende",finish]]){
+      const l=document.createElement("label");l.className="field";field.type="time";l.append(tr(label),field);panel.append(l)
+    }
+    panel.append(preview);
+    function times(row){
+      if(!begin.value&&!finish.value)return {};
+      if(!begin.value||!finish.value||begin.value===finish.value)throw Error("Bitte zwei unterschiedliche Uhrzeiten wählen.");
+      if(!own(row)||row.series||row.organizedByMe)throw Error("Nur lokale Einzeltermine ohne Gäste.");
+      const d=new Date(row.begin),date=dayOf(+d);
+      if(finish.value<begin.value)d.setDate(d.getDate()+1);
+      const start=date+"T"+begin.value,end=dayOf(+d)+"T"+finish.value;
+      for(const value of [start,end]){
+        const local=new Date(value);
+        if(dayOf(+local)+"T"+time(minuteOf(+local))!==value)throw Error("Uhrzeit entfällt bei der Zeitumstellung.")
+      }
+      return {start,end,clock29:true}
+    }
+    begin.oninput=finish.oninput=()=>{
+      try{preview.textContent=begin.value||finish.value?rows.map(r=>{const t=times(r);return r.title+" · "+t.start.replace("T"," ")+" – "+t.end.replace("T"," ")}).join(" / "):""}catch(e){preview.textContent=e.message}
+    };
     dest.onchange=()=>CalendarBooks.moveHint(hint,dest.value,!!dest.value);
     modal(tr("Termine bearbeiten")+" · "+rows.length,panel,async()=>{
-      if(!cat.value&&!priority.value&&!dest.value)return;
+      if(!cat.value&&!priority.value&&!dest.value&&!begin.value&&!finish.value)return;
       await apply(rows.map(row=>{
         const item=patch(row,dest.value||keyOf(row));
-        if(cat.value)item.category=cat.value==="-1"?"":cat.value.slice(1);
+        Object.assign(item,times(row));if(cat.value)item.category=cat.value==="-1"?"":cat.value.slice(1);
         if(priority.value)item.priority=+priority.value;
         return item;
       }),false);
@@ -778,6 +799,10 @@ const Follow221=(()=>{
     box.refreshTime28=draw;
     draw();
     let preview=[];
+    const original=document.createElement("input");original.type="checkbox";
+    if(editor&&x.id&&!x.dav_source){
+       const l=el("label");l.className="check";l.append(original," Auch Zeit und Ort des ursprünglichen Termins ändern");box.append(l)
+    }
     guests.type="checkbox";
     if(x.id&&!x.dav_source)call("meetingDetails",{id:x.id}).then(result=>{
       if(!box.isConnected||!$("#dialog").open)return;
@@ -815,10 +840,10 @@ const Follow221=(()=>{
       if(data.local_calendar!=x.local_calendar)throw Error(tr("Bitte nach dem Kalenderwechsel die Tage erneut auswählen."));
       const dates221=[...chosen].sort().map(date=>entry24(data,date));
       if(!x.id)dates221.unshift({start:data.start,end:data.end});
-      const result=await call("calendarBatch",{revision,source221:x.id||0,draft221:x.id?null:data,timing28:x.id&&editor?{all_day:!!data.all_day,start:data.start,end:data.end,location:data.location}:null,dates221,guests221:guests.checked,preview221:preview,audience});
+      const result=await call("calendarBatch",{revision,original29:original.checked,source221:x.id||0,draft221:x.id?null:data,timing28:x.id&&editor?{all_day:!!data.all_day,start:data.start,end:data.end,location:data.location}:null,dates221,guests221:guests.checked,preview221:preview,audience});
       committed=true;CalendarActions.remember(result);
       await CalendarActions.refresh221();
-      notify(result.after.length+" "+tr(result.after.length===1?"Termin erstellt":"Termine erstellt"));
+      if(original.checked)notify("Termin geändert und Folgetermine erstellt.");else notify(result.after.length+" "+tr(result.after.length===1?"Termin erstellt":"Termine erstellt"));
     };
   }
   async function open(row){
@@ -858,7 +883,7 @@ const Follow221=(()=>{
       if(rule.value==="follow221"){
         const base=x.id?x:{start:body.querySelector("#i-start").value,all_day:body.querySelector("#i-all_day").checked,local_calendar:book?.value.startsWith("local:")?Number(book.value.slice(6)):null};
         if(!base.start){rule.value="";return notify(tr("Bitte zuerst den Beginn festlegen."))}
-        if(x.id)panel.append(el("small",tr("Uhrzeit, Dauer und Ort aus diesem Fenster gelten für die Folgetermine. Der ursprüngliche Termin bleibt unverändert.")));
+        if(x.id)panel.append(el("small",tr("Uhrzeit, Dauer und Ort aus diesem Fenster gelten für die Folgetermine. Ohne zusätzliche Auswahl bleibt der ursprüngliche Termin unverändert.")));
         save=picker(panel,base,revision,body);
       }else if(rule.value==="custom221"){
         const fields=el("div");fields.className="fields2";panel.append(fields);

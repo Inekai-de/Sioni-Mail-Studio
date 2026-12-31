@@ -3475,7 +3475,7 @@ const Forms = (() => {
     const data = collectForm();
     composeStatus(tr("Der Entwurf wird gerade gespeichert."));
     pendingDraft = (async () => {
-      const r = await call("draft", data);
+      const r = await call("draft", {...data,slots29:Availability.save29()});
       currentDraft = r.id;
       (r.file_refs || []).forEach((reference, index) => {
         const file = data.files[index];
@@ -4082,7 +4082,7 @@ const Forms = (() => {
       button.onclick = wrap(() => RecipientPicker.book(button.dataset.recipientField));
     }
     const fmt = $("#format");
-    Availability.reset28();
+    Availability.reset28();if(type==="draft")Availability.restore29(m?.extra?.slots29);
     RichMail.install(editor,fmt,templateButton(editor,draftChanged),sig,Smileys,plain,{
       attachCard(file){fileList.push(file);draftChanged();files()},
       attachDrawing(png) {

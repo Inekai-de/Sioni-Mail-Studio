@@ -54,31 +54,55 @@ pub fn upcoming(db:&Connection,task:i64,cur:NaiveDate,anchor:NaiveDate,repeat:&s
  }
  anyhow::bail!("Wiederholung prüfen.")
 }
-fn notices(db:&Connection,before:i64)->Result<Value>{
- let mut data=rows(db,"SELECT m.id,m.subject,m.sender,m.account_id,m.message_id,m.body_state,f.kind AS folder_kind,x.info
+fn notices(db:&Connection,before:i64,a:&Value)->Result<Value>{
+ let mut data=rows(db,"SELECT (SELECT email FROM accounts WHERE id=m.account_id) AS owner29,m.id,m.subject,m.sender,m.account_id,m.message_id,m.body_state,f.kind AS folder_kind,x.info
  FROM receipts28 x JOIN messages m ON m.id=x.mid JOIN folders f ON m.folder_id=f.id WHERE x.mid<? AND f.kind NOT IN ('sent','drafts','outbox','trash','junk') AND f.trash_root IS NULL
  AND NOT EXISTS(SELECT 1 FROM mdn_decisions d WHERE d.account=m.account_id AND d.original=m.message_id AND d.target=m.sender COLLATE NOCASE)
- ORDER BY x.mid DESC LIMIT 100",[if before>0{before}else{i64::MAX}])?;
+ AND (?2=0 OR m.account_id=?2)
+ AND (?3=0 OR (coalesce(json_extract(x.info,'$.blocked'),'')<>'' OR coalesce(m.account_id,0)=0)=(?3=2))
+ ORDER BY x.mid DESC LIMIT 100",[if before>0{before}else{i64::MAX},n(a,"account"),n(a,"filter") ])?;
  for v in &mut data{v["info"]=serde_json::from_str(s(v,"info"))?;}
  Ok(data.into())
 }
 pub fn run(db:&Connection,a:&Value)->Result<Value>{
  let id=n(a,"id");
  match s(a,"op"){
+ "decisions"=>return Ok(rows(db,"SELECT d.rowid AS rid,d.action,d.stamp,d.target,t.state,a.email FROM decisions28 d JOIN accounts a ON a.id=d.account LEFT JOIN scheduled_mail t ON t.message_id=d.outgoing WHERE (?1=0 OR d.account=?1) AND d.stamp>=?2 AND (?3='' OR d.action=?3) AND (?4=0 OR d.rowid<?4) AND instr(lower(d.target),lower(?5))>0 ORDER BY d.rowid DESC LIMIT 100",params![n(a,"account"),n(a,"since"),s(a,"action"),n(a,"before"),s(a,"q")])?.into()),
+ "options29"=>{
+    let key=match s(a,"kind"){
+        "limits"=>"limits29",
+        _=>anyhow::bail!("Option fehlt")
+    };
+    if let Some(value)=a.get("value"){ensure!(value.to_string().len()<65536,"Auswahl zu groß.");set(db,&key,value)?;}
+    return setting(db,&key,Value::Null)
+ }
+ "board29"=>{
+    let lane=n(a,"lane");
+    let filter=" FROM tasks t LEFT JOIN board28 b ON b.task=t.id WHERE NOT EXISTS(SELECT 1 FROM dav_links l WHERE l.kind='tasks' AND l.item=t.id) AND (CASE WHEN t.done THEN 3 ELSE coalesce(b.lane,0) END)=?1";
+    let pred=" AND instr(lower(t.title),lower(?2))>0 AND CASE ?3 WHEN 1 THEN t.due<>'' AND substr(t.due,1,10)<?4 AND NOT t.done WHEN 2 THEN substr(t.due,1,10)=?4 WHEN 3 THEN t.due='' ELSE 1 END";
+    let total:i64=db.query_row(&format!("SELECT count(*){filter}"),[lane],|r|r.get(0))?;
+    let count:i64=db.query_row(&format!("SELECT count(*){filter}{pred}"),params![lane,s(a,"q"),n(a,"filter"),s(a,"today")],|r|r.get(0))?;
+    let items=rows(db,&format!("SELECT t.id,t.title,t.done,t.due{filter}{pred} ORDER BY t.id LIMIT 50 OFFSET ?5"),params![lane,s(a,"q"),n(a,"filter"),s(a,"today"),n(a,"offset")])?;
+    return Ok(json!({"items":items,"total":total,"count":count}))
+ }
+ "watchlist"=>return Ok(rows(db,"SELECT key,json_extract(value,'$.mid') AS mid,json_extract(value,'$.stamp') AS stamp,json_extract(value,'$.days') AS days FROM settings WHERE key LIKE 'news28:%' AND json_type(value)='object' ORDER BY stamp DESC",[])?.into()),
  "news"=>{
  let rec=crate::store::one(db,"SELECT m.account_id,m.sender,coalesce(sioni_list22(coalesce(substr(h.content,1,65536),x'')),'') AS list FROM messages m LEFT JOIN original_message_headers h ON h.message_id=m.id WHERE m.id=?",[id])?;
  let key=format!("news28:{}:{}",n(&rec,"account_id"),if s(&rec,"list").is_empty(){format!("sender:{}",s(&rec,"sender"))}else{format!("list:{}",s(&rec,"list"))});
  if a["days"].is_i64(){let grace=n(a,"days");ensure!((-1..=90).contains(&grace),"Frist prüfen.");
- let v=if grace<0{Value::Null}else{json!({"days":grace,"stamp":chrono::Utc::now().timestamp(),"last":db.query_row("SELECT coalesce(max(id),0) FROM messages",[],|r|r.get::<_,i64>(0))?})};
+ let now=chrono::Utc::now().timestamp();
+ let stamp=if a["stamp"].is_i64(){n(a,"stamp")}else{now};
+ ensure!((0..=now).contains(&stamp),"Kein zukünftiges Datum.");
+ let v=if grace<0{Value::Null}else{json!({"mid":id,"days":grace,"stamp":stamp,"last":if stamp<now {0}else{db.query_row("SELECT coalesce(max(id),0) FROM messages",[],|r|r.get::<_,i64>(0))?}})};
  set(db,&key,&v)?;}
  let mut v=setting(db,&key,Value::Null)?;
- if v.is_object(){v["amount"]=db.query_row("SELECT count(*) FROM messages m JOIN folders f ON m.folder_id=f.id LEFT JOIN original_message_headers h ON h.message_id=m.id WHERE m.id>? AND m.account_id=? AND f.kind='inbox' AND unixepoch(m.created)>=? AND ((?4<>'' AND sioni_list22(coalesce(substr(h.content,1,65536),x''))=?4) OR (?4='' AND m.sender=?5 AND coalesce(sioni_list22(coalesce(substr(h.content,1,65536),x'')),'')=''))",params![n(&v,"last"),n(&rec,"account_id"),n(&v,"stamp")+n(&v,"days")*86400,s(&rec,"list"),s(&rec,"sender")],|r|r.get::<_,i64>(0))?.into();}
+ if v.is_object(){let matches=rows(db,"SELECT m.id,m.subject FROM messages m JOIN folders f ON m.folder_id=f.id LEFT JOIN original_message_headers h ON h.message_id=m.id WHERE m.id>? AND m.account_id=? AND f.kind='inbox' AND unixepoch(m.created)>=? AND ((?4<>'' AND sioni_list22(coalesce(substr(h.content,1,65536),x''))=?4) OR (?4='' AND m.sender=?5 AND coalesce(sioni_list22(coalesce(substr(h.content,1,65536),x'')),'')=''))",params![n(&v,"last"),n(&rec,"account_id"),n(&v,"stamp")+n(&v,"days")*86400,s(&rec,"list"),s(&rec,"sender")])?;v["amount"]=matches.len().into();v["matches"]=matches.into();}
  return Ok(json!({"list":rec["list"],"value":v}))
  }
- "reports"=>return Ok(rows(db,"SELECT DISTINCT r.id,r.subject,r.sender,EXISTS(SELECT 1 FROM reply_links l WHERE l.message_id=r.id AND l.owner=m.account_id AND l.parent=lower(m.message_id) AND m.message_id<>'') AS linked FROM messages m JOIN messages r ON m.account_id=r.account_id JOIN folders f ON f.id=r.folder_id WHERE m.id=? AND f.kind NOT IN ('trash','sent','drafts','outbox','junk') AND (lower(r.subject) LIKE '%recall%' OR lower(r.subject) LIKE '%rückruf%') ORDER BY r.id DESC LIMIT 50",[id])?.into()),
+ "reports"=>return Ok(rows(db,"SELECT DISTINCT r.id,r.subject,r.sender,EXISTS(SELECT 1 FROM reply_links l WHERE l.message_id=r.id AND l.owner=m.account_id AND l.parent=lower(m.message_id) AND m.message_id<>'') AS linked FROM messages m JOIN messages r ON m.account_id=r.account_id JOIN folders f ON f.id=r.folder_id WHERE m.id=? AND f.kind NOT IN ('trash','sent','drafts','outbox','junk') AND r.id<>m.id AND (linked OR lower(r.subject) LIKE '%recall%' OR lower(r.subject) LIKE '%rückruf%') ORDER BY linked DESC,r.id DESC LIMIT 50",[id])?.into()),
  "diag"=>return Ok(diagnostic().into()),
  "watch"=>{if a["value"].is_boolean(){set(db,"watch_only28",&a["value"])?;}return setting(db,"watch_only28",json!(false))}
- "notices"=>return notices(db,n(a,"before")),
+ "notices"=>return notices(db,n(a,"before"),a),
  "scan"=>{
  // Read existing local headers in bounded pages, only on explicit request.
  let tx=db.unchecked_transaction()?;
@@ -106,18 +130,33 @@ pub fn run(db:&Connection,a:&Value)->Result<Value>{
  tx.commit()?;}
  "alerts"=>return Ok(rows(db,"SELECT a.mid AS id,m.subject,a.until_time FROM alerts28 a JOIN messages m ON a.mid=m.id WHERE a.until_time=-1 OR a.until_time>unixepoch() ORDER BY a.mid DESC",[])?.into()),
  "plans"=>return Ok(json!({"late":setting(db,"late28",json!(0))?,"items":rows(db,"SELECT m.id,m.subject,t.due,t.state,t.error FROM scheduled_mail t JOIN messages m ON m.id=t.message_id WHERE t.state='ready' OR t.error LIKE 'Versandtermin überschritten.%' ORDER BY t.due",[])?})),
- "late"=>{ensure!((0..=10080).contains(&id),"Ungültige Minuten.");if id>0{db.execute("INSERT OR IGNORE INTO plans28(mid) SELECT message_id FROM scheduled_mail WHERE state='ready' AND due>?",[chrono::Utc::now().timestamp()])?;}
- set(db,"late28",&json!(id))?;}
+ "late"=>{ensure!((0..=10080).contains(&id),"Ungültige Minuten.");let tx=db.unchecked_transaction()?;
+ if id>0{
+ tx.execute("INSERT OR IGNORE INTO plans28(mid) SELECT message_id FROM scheduled_mail WHERE state='ready'",[])?;
+ if a["hold29"]==true {tx.execute("UPDATE scheduled_mail SET state='failed',error='Versandtermin überschritten. Bitte neu planen.' WHERE state='ready' AND due<=unixepoch()",[])?;}
+ }
+ set(&tx,"late28",&json!(id))?;tx.commit()?;}
  "shift"=>{let tx=db.unchecked_transaction()?;let delta=n(a,"delta");
  ensure!(delta.abs_diff(0)<=315360000 && delta!=0,"Ungültiger Zeitraum.");
  for item in a["items"].as_array().context("Auswahl fehlt")?{
  let mid=n(item,"id");let due=n(item,"due");
  ensure!(tx.query_row("SELECT EXISTS(SELECT 1 FROM scheduled_mail WHERE message_id=? AND due=? AND (state='ready' OR error LIKE 'Versandtermin überschritten.%'))",params![mid,due],|r|r.get::<_,bool>(0))?,"Versandstatus geändert. Bitte neu laden.");
- crate::outbox::change(&tx,mid,"schedule",due.checked_add(delta).context("Ungültiges Datum")?)?;
+ let target=item["target"].as_i64().unwrap_or(due.checked_add(delta).context("Ungültiges Datum")?);
+ ensure!(target>chrono::Utc::now().timestamp(),"Versand muss in der Zukunft liegen.");
+ crate::outbox::change(&tx,mid,"schedule",target)?;
  }tx.commit()?;}
  "holidays"=>return Ok(json!({"selected":setting(db,"holidays28",json!([]))?,"items":rows(db,"SELECT DISTINCT coalesce(e.local_calendar,0) AS id,coalesce(l.name,'Mein Kalender') AS name FROM events e LEFT JOIN local_calendars l ON e.local_calendar=l.id WHERE e.source_key LIKE 'hol:%'",[])?})),
  "select"=>{ensure!(a["ids"].is_array(),"Auswahl fehlt");set(db,"holidays28",&a["ids"])?;}
  "day"=>return Ok(day(db,s(a,"date").parse()?,1)?.to_string().into()),
+ "move29"=>{
+    let lane=n(a,"lane");ensure!((0..=3).contains(&lane),"Ungültige Spalte.");
+    let tx=db.unchecked_transaction()?;
+    let old:i64=tx.query_row("SELECT CASE WHEN t.done THEN 3 ELSE coalesce(b.lane,0) END FROM tasks t LEFT JOIN board28 b ON b.task=t.id WHERE t.id=? AND NOT EXISTS(SELECT 1 FROM dav_links WHERE kind='tasks' AND item=t.id)",[id],|r|r.get(0))?;
+    ensure!(old==n(a,"from"),"Aufgabe wurde inzwischen geändert.");
+    if lane!=3{tx.execute("INSERT INTO board28(task,lane) VALUES(?,?) ON CONFLICT(task) DO UPDATE SET lane=excluded.lane",params![id,lane])?;}
+    if (lane==3)!=(old==3){crate::planning::save_task29(&tx,&json!({"id":id,"done":lane==3}))?;}
+    tx.commit()?;
+ }
  "lane"=>{ensure!((0..=2).contains(&n(a,"lane")),"Ungültiger Status.");db.execute("INSERT INTO board28(task,lane) VALUES(?,?) ON CONFLICT(task) DO UPDATE SET lane=excluded.lane",params![id,n(a,"lane")])?;}
  "future"=>{let task=crate::planning::task_rows(db,id)?.into_iter().next().context("Aufgabe fehlt")?;
  let dir=n(a,"shift");ensure!(id>0&&(-1..=1).contains(&dir)&&task["dav_source"].is_null()&&!s(&task,"repeat").is_empty(),"Lokale Serie erforderlich.");
@@ -164,5 +203,73 @@ mod tests{
  assert_eq!(day(&db,"2027-01-02".parse()?,1)?.to_string(),"2027-01-06");
  assert_eq!(day(&db,"2027-01-03".parse()?,-1)?.to_string(),"2027-01-01");
  Ok(())
+ }
+}
+
+#[cfg(test)]
+mod tests29{
+ use super::*;
+ #[test]
+ fn dates29()->Result<()>{
+    let dir=tempfile::tempdir()?;
+    let profile=crate::store::Store::open(dir.path())?;
+    let mut db=profile.db()?;
+    let mut changes=vec![];
+    for day in ["2027-03-15","2027-04-19","2027-05-26"]{
+      let id=crate::organizer::save(&db,"events",&json!({"title":"Stammtisch","start":day,"end":"","all_day":true}))?;
+      changes.push(json!({"id":id,"clock29":true,"start":format!("{day}T19:00"),"end":format!("{day}T23:00"),"audience":[]}));
+    }
+    let ver=|db:&Connection|db.query_row("SELECT version FROM calendar_revision WHERE id=1",[],|r|r.get::<_,i64>(0));
+    let args=json!({"revision":ver(&db)?,"changes":changes});
+    let mut history=crate::calendar_actions::command(&mut db,"calendarBatch",&args)?;history["audiences"]=json!({"main":[]});
+    drop(db);let mut db=profile.db()?;
+    assert_eq!(db.query_row("SELECT count(*) FROM events WHERE all_day=0 AND start LIKE '%T19:00' AND end LIKE '%T23:00'",[],|r|r.get::<_,i64>(0))?,3);
+    crate::calendar_actions::command(&mut db,"calendarUndo",&history)?;
+    assert_eq!(db.query_row("SELECT count(*) FROM events WHERE all_day=1",[],|r|r.get::<_,i64>(0))?,3);
+    let id=n(&changes[0],"id");
+    let follow=json!({"source221":id,"original29":true,"revision":ver(&db)?,"audience":[],"timing28":{"start":"2027-03-15T19:00","end":"2027-03-15T23:00","all_day":false},"dates221":[{"start":"2027-06-07T19:00","end":"2027-06-07T23:00"}]});
+    let mut history=crate::calendar_actions::command(&mut db,"calendarBatch",&follow)?;history["audiences"]=json!({"main":[]});
+    assert_eq!(history["after"].as_array().unwrap().len(),2);
+    crate::calendar_actions::command(&mut db,"calendarUndo",&history)?;
+    db.execute("INSERT INTO followup_guests221 VALUES(?,'test@example.org',0)",[n(&changes[2],"id")])?;
+    let args=json!({"revision":ver(&db)?,"changes":changes});
+    assert!(crate::calendar_actions::command(&mut db,"calendarBatch",&args).is_err());
+    assert_eq!(db.query_row("SELECT count(*) FROM events WHERE all_day=1",[],|r|r.get::<_,i64>(0))?,3);
+    Ok(())
+ }
+ #[test]
+ fn data29()->Result<()>{
+    let dir=tempfile::tempdir()?;let profile=crate::store::Store::open(dir.path())?;let mut db=profile.db()?;
+    db.execute_batch("INSERT INTO accounts(id,email) VALUES(1,'me@example.test');
+    INSERT INTO folders(id,name,kind,account_id) VALUES(9001,'Eingang','inbox',1);
+    WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<201)
+    INSERT INTO messages(id,account_id,folder_id,subject,source_key,message_id,sender,size,date) SELECT i,1,9001,'Test','id'||i,'msg'||i,'a@test.invalid',i%3,'2027-01-01' FROM seq;
+    INSERT INTO receipts28 SELECT id,json_object('blocked',CASE WHEN id=1 THEN '' ELSE 'Gesperrt' END) FROM messages;
+    WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<10000) INSERT INTO tasks(title) SELECT 'Aufgabe '||i FROM seq;")?;
+    let notices=run(&db,&json!({"op":"notices","account":1,"filter":1}))?;
+    assert_eq!(notices[0]["id"],1);assert_eq!(notices.as_array().unwrap().len(),1);
+    assert_eq!(db.query_row("SELECT count(*) FROM scheduled_mail",[],|r|r.get::<_,i64>(0))?,0);
+    for old in [true,false]{
+       let mut cursor=Value::Null;let mut seen=std::collections::BTreeSet::new();
+       loop{
+         let page=crate::studio16::run(&profile,&mut db,&json!({"op":"top","id":-1,"page27":true,"cursor29":cursor,"old":old}))?;
+         let list=page["items"].as_array().unwrap();
+         for item in list{assert!(seen.insert(n(item,"id")))}
+         if page["more"]!=true{break}
+         cursor=list.last().unwrap().clone();
+       }
+       assert_eq!(seen.len(),201)
+    }
+    let board=run(&db,&json!({"op":"board29","lane":0,"offset":150}))?;
+    assert_eq!(board["total"],10000);assert_eq!(board["items"].as_array().unwrap().len(),50);
+    for (from,to) in [(0,1),(1,3),(3,2)]{
+       let op=json!({"op":"move29","id":151,"from":from,"lane":to});
+       run(&db,&op)?;assert!(run(&db,&op).is_err());
+       assert_eq!(run(&db,&json!({"op":"board29","lane":to,"q":"Aufgabe 151"}))?["items"][0]["id"],151)
+    }
+    run(&db,&json!({"op":"news","id":1,"days":0,"stamp":1}))?;
+    assert_eq!(run(&db,&json!({"op":"watchlist"}))?[0]["mid"],1);
+    assert!(run(&db,&json!({"op":"news","id":1,"days":1,"stamp":i64::MAX})).is_err());
+    Ok(())
  }
 }

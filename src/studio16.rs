@@ -167,12 +167,15 @@ pub fn run(store: &Store, db: &mut Connection, a: &Value) -> Result<Value> {
  ensure!(c.capabilities()?.has_str("QUOTA"),"QUOTA nicht verfügbar.");
  let r=c.run_command_and_read_response("GETQUOTAROOT INBOX")?;let _=c.logout();quota(&r)}
  "top"=>{
+    let cursor=&a["cursor29"];
+    let next=if n(cursor,"id")>0 {if a["old"]==true {" AND (m.date,m.id)>(?8,?9)"}else{" AND m.size<=?8 AND (m.size<?8 OR m.id>?9)"}}else{" AND ?9=0 AND ?8 IS NULL"};
+    let boundary=if n(cursor,"id")==0 {Value::Null}else if a["old"]==true {cursor["date"].clone()}else{cursor["size"].clone()};
     let mut list=rows(db,&format!("SELECT m.id,m.date,m.size,m.subject,m.sender,f.name FROM messages m JOIN folders f ON f.id=m.folder_id
         WHERE f.id NOT IN (SELECT source FROM import_folder_merges UNION ALL SELECT folder FROM hidden_outlook_folders) AND (?1<0 OR coalesce(m.account_id,0)=?1) AND m.size>=?2 AND (?3='' OR date(m.date,'localtime')>=?3) AND (?4='' OR date(m.date,'localtime')<=?4)
         AND (?5=0 OR f.id=?5 OR (?6 AND EXISTS(SELECT 1 FROM folders root WHERE root.id=?5 AND root.account_id IS f.account_id AND
         CASE WHEN coalesce(root.remote_name,'')<>'' THEN instr(f.remote_name,root.remote_name||coalesce(nullif(root.delimiter,''),'/'))=1 ELSE instr(f.name,root.name||'/')=1 END)))
-        ORDER BY {},m.id LIMIT 101 OFFSET ?7",if a["old"]==true{"m.date"}else{"m.size DESC"}),
-        params![id,n(a,"min"),s(a,"from"),s(a,"to"),n(a,"folder"),a["children"]==true,n(a,"offset").max(0)])?;
+        {next} ORDER BY {},m.id LIMIT 101 OFFSET ?7",if a["old"]==true{"m.date"}else{"m.size DESC"}),
+        params![id,n(a,"min"),s(a,"from"),s(a,"to"),n(a,"folder"),a["children"]==true,n(a,"offset").max(0),crate::store::sql(&boundary),n(cursor,"id")])?;
     let more=list.len()>100;
     list.truncate(100);
     if a["page27"]==true {Ok(json!({"items":list,"more":more}))}else{Ok(list.into())}

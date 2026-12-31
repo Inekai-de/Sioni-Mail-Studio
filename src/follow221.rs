@@ -20,6 +20,16 @@ pub(super) fn create(db:&Connection,a:&Value)->Result<Value>{
     let dates=a["dates221"].as_array().context(CHANGED)?;
     ensure!(!dates.is_empty(),"Bitte mindestens einen weiteren Tag wählen.");
     let mut after=vec![];
+    let mut before=vec![];
+    if a["original29"]==true {
+        ensure!(id>0 && !timing.is_null() && a["guests221"]!=true,CHANGED);
+        let old=get(db,id)?.context(CHANGED)?;
+        editable29(db,&old)?;
+        ensure!(store::on(&row["all_day"]) || s(&row,"end")>s(&row,"start"),CHANGED);
+        before.push(old);
+        organizer::save(db,"events",&row)?;
+        after.push(get(db,id)?.context(CHANGED)?);
+    }
     let mut starts=BTreeSet::new();
     if id>0 {starts.insert(s(&row,"start").to_string());}
     let guests=if id>0 && a["guests221"]==true{
@@ -55,7 +65,7 @@ pub(super) fn create(db:&Connection,a:&Value)->Result<Value>{
         }
         after.push(get(db,saved)?.context(CHANGED)?);
     }
-    Ok(json!({"before":[],"after":after}))
+    Ok(json!({"before":before,"after":after}))
 }
 #[test]
 fn followup221_atomic()->Result<()>{

@@ -2,9 +2,9 @@
 
 **Deutsch** · [English](README.en.md)
 
-**[Installer herunterladen (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Portable_x64.zip)** · [Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/SHA256SUMS.txt)
+**[Installer herunterladen (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Portable_x64.zip)** · [Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/SHA256SUMS.txt)
 
-[![Version 2.8](https://img.shields.io/badge/Version-2.8-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.8) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Sprachen](https://img.shields.io/badge/Sprachen-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
+[![Version 2.9](https://img.shields.io/badge/Version-2.9-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.9) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Sprachen](https://img.shields.io/badge/Sprachen-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
 
 Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer, Kalender, Kontakte, Anhänge, Aufgaben und Notizen in einem Fenster zusammen. Entwickelt in Rust, ohne KI-Funktionen.
 
@@ -12,6 +12,19 @@ Ein kostenloser E-Mail-Client für Windows x64. Sioni bringt mehrere Postfächer
 Deutsch · English · Español · Français · Italiano · Português
 
 ![Posteingang mit zwei Konten, farbigen Favoriten und geöffneter Nachricht](screenshots/posteingang.png)
+
+## Neu in 2.9
+
+- **Kalender** · Mit Strg mehrere eigene Einzeltermine auswählen und unter „Termine bearbeiten“ eine einheitliche Uhrzeit setzen. Die Vorschau zeigt die Zieldaten. Ein früheres Ende als der Beginn bedeutet den nächsten Tag. Bei Folgeterminen lässt sich die Änderung von Zeit und Ort auch für das Original übernehmen. Ohne Haken bleibt es beim bisherigen Verhalten.
+- **Freie Zeiten** · Kalendergrenzen lassen sich einzeln speichern. Lokal gespeicherte Entwürfe behalten die Vorschläge für eine erneute Konfliktprüfung.
+- **Posteingang** · Bis zu vier Suchbereiche kombinieren. Der Hinweis am Doppelpfeil nennt weitere Treffergruppen. Mit Pfeil rechts zur nächsten Gruppe springen. Beim Nachladen werden nur betroffene Treffer neu zugeordnet.
+- **Lesebestätigungen** · Konto und Status bereits vor dem Laden filtern. Die Übersicht zeigt die gewünschte Adresse und bietet eine Entscheidungshistorie. Abruf und Vorschau senden keine Bestätigung. Adressen in Mail-Kopfzeilen sind keine Identitätsnachweise.
+- **Rückruf** · Verknüpfte lokale Berichte haben Vorrang. Ein Treffer bedeutet keinen erfolgreichen Rückruf.
+- **Versand** · Bei einer Auswahl einen neuen Versandtag festlegen und die jeweilige Ortszeit behalten. Überfällige Mails beim Aktivieren der Zeitgrenze prüfen. Bereits laufende Übertragungen lassen sich damit nicht stoppen.
+- **Newsletter** · Abmeldedatum nachtragen und neue Mails nach Fristende lokal nachsehen. Keine automatische Abmeldung. Ältere Beobachtungen ohne Verweis bei Bedarf über die Originalmail erneuern.
+- **Anlagen und Kontakte** · Beim Sammeldruck identische PDF-Inhalte abwählen und die Druckseiten zählen. Aus mehreren Mails bereinigte EML-Kopien erstellen. Mehrere Kontakte als getrennte Visitenkarten anhängen. Vor dem Versand die freigegebenen Felder prüfen.
+- **Aufgaben** · Board nach Titel und Fälligkeit filtern. Die Spalten laden jeweils 50 Karten nach. Ein Statuswechsel aktualisiert nur betroffene Spalten.
+- **Speicher und Updates** · Die Speicherübersicht lädt ab dem letzten Treffer weiter. Der Verlauf fasst Updateprüfungen zusammen und vergleicht nach Übergabe an den Installer die nächste gestartete Version mit dem Ziel.
 
 ## Neu in 2.8
 
@@ -74,11 +87,11 @@ Mit Umschalt + Klick wählst du einen zusammenhängenden Bereich aus, auch über
 
 | Download | Verwendung |
 | --- | --- |
-| [Setup für Windows x64](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Setup_Windows_x64.exe) | Installation und Aktualisierung einer vorhandenen Installation |
-| [Portable Version](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Portable_x64.zip) | Komplett in einen beschreibbaren Ordner entpacken und SioniMailStudio.exe starten |
-| [Update für vorhandene portable Installationen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Portable_Update_x64.exe) | Im bisherigen Programmordner aktualisieren. Für die Ersteinrichtung die ZIP verwenden |
-| [Vollständiges Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Quellcode.zip) | Eigener Build mit den zugehörigen Ressourcen und Abhängigkeiten |
-| [SHA-256-Prüfsummen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/SHA256SUMS.txt) | Heruntergeladene Dateien vor dem Öffnen vergleichen |
+| [Setup für Windows x64](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Setup_Windows_x64.exe) | Installation und Aktualisierung einer vorhandenen Installation |
+| [Portable Version](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Portable_x64.zip) | Komplett in einen beschreibbaren Ordner entpacken und SioniMailStudio.exe starten |
+| [Update für vorhandene portable Installationen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Portable_Update_x64.exe) | Im bisherigen Programmordner aktualisieren. Für die Ersteinrichtung die ZIP verwenden |
+| [Vollständiges Quellpaket](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/Sioni_Mail_Studio_2.9_Quellcode.zip) | Eigener Build mit den zugehörigen Ressourcen und Abhängigkeiten |
+| [SHA-256-Prüfsummen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.9/SHA256SUMS.txt) | Heruntergeladene Dateien vor dem Öffnen vergleichen |
 
 **Reguläre Veröffentlichung.** Die Windows-Pakete sind unsigniert. Die Installationsprüfung erfolgt unter Wine. Der Praxistest unter Windows 11 mit WebView2 und Virenschutz steht aus. Vor einem Update das Profil vollständig sichern und die Wiederherstellung prüfen.
 
@@ -126,7 +139,7 @@ Sioni Mail Studio ist ein kostenloses Privatprojekt von Chris Dimperl. Für den 
 
 Für Fehlerberichte bitte Windows-Version, Sioni-Version und Schritte zum Nachstellen angeben. Persönliche Informationen vor dem Hochladen entfernen. Für Sicherheitsmeldungen gelten die [Hinweise zur vertraulichen Meldung](SECURITY.md).
 
-**[Version 2.8 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.8)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
+**[Version 2.9 herunterladen](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.9)** · [Erste Schritte](ERSTE_SCHRITTE.md) · [Änderungen](CHANGELOG.md) · [Sicherheit](SECURITY.md)
 
 ## Mehr von Sioni
 

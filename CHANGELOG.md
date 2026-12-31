@@ -1,3 +1,16 @@
+# Sioni Mail Studio 2.9
+
+- **Kalender** · Mit Strg mehrere eigene Einzeltermine auswählen und unter „Termine bearbeiten“ eine einheitliche Uhrzeit setzen. Die Vorschau zeigt die Zieldaten. Ein früheres Ende als der Beginn bedeutet den nächsten Tag. Bei Folgeterminen lässt sich die Änderung von Zeit und Ort auch für das Original übernehmen. Ohne Haken bleibt es beim bisherigen Verhalten.
+- **Freie Zeiten** · Kalendergrenzen lassen sich einzeln speichern. Lokal gespeicherte Entwürfe behalten die Vorschläge für eine erneute Konfliktprüfung.
+- **Posteingang** · Bis zu vier Suchbereiche kombinieren. Der Hinweis am Doppelpfeil nennt weitere Treffergruppen. Mit Pfeil rechts zur nächsten Gruppe springen. Beim Nachladen werden nur betroffene Treffer neu zugeordnet.
+- **Lesebestätigungen** · Konto und Status bereits vor dem Laden filtern. Die Übersicht zeigt die gewünschte Adresse und bietet eine Entscheidungshistorie. Abruf und Vorschau senden keine Bestätigung. Adressen in Mail-Kopfzeilen sind keine Identitätsnachweise.
+- **Rückruf** · Verknüpfte lokale Berichte haben Vorrang. Ein Treffer bedeutet keinen erfolgreichen Rückruf.
+- **Versand** · Bei einer Auswahl einen neuen Versandtag festlegen und die jeweilige Ortszeit behalten. Überfällige Mails beim Aktivieren der Zeitgrenze prüfen. Bereits laufende Übertragungen lassen sich damit nicht stoppen.
+- **Newsletter** · Abmeldedatum nachtragen und neue Mails nach Fristende lokal nachsehen. Keine automatische Abmeldung. Ältere Beobachtungen ohne Verweis bei Bedarf über die Originalmail erneuern.
+- **Anlagen und Kontakte** · Beim Sammeldruck identische PDF-Inhalte abwählen und die Druckseiten zählen. Aus mehreren Mails bereinigte EML-Kopien erstellen. Mehrere Kontakte als getrennte Visitenkarten anhängen. Vor dem Versand die freigegebenen Felder prüfen.
+- **Aufgaben** · Board nach Titel und Fälligkeit filtern. Die Spalten laden jeweils 50 Karten nach. Ein Statuswechsel aktualisiert nur betroffene Spalten.
+- **Speicher und Updates** · Die Speicherübersicht lädt ab dem letzten Treffer weiter. Der Verlauf fasst Updateprüfungen zusammen und vergleicht nach Übergabe an den Installer die nächste gestartete Version mit dem Ziel.
+
 # Sioni Mail Studio 2.8
 
 - Doppelklick im Monatskalender öffnet den gewählten Termin. Bei nur einem Termin genügt ein Doppelklick auf den Tag. Für einen weiteren Eintrag „Termin hinzufügen“ wählen.

@@ -366,18 +366,18 @@ const Studio16 = (() => {
       Object.assign(state,{account:Math.max(0,v.account),localScope:v.account===0,kind:"all",folder:0,tab:"",category:"",query:"",filters,selected:0,title:"Speichertreffer",searchActive:true,searchFolderScope:false});
       state.checked.clear();$("#search").value="";$("#dialog").close();MailNavigation.rememberSearch();await navigate("mail")
     });
-    let generation=0,last=false,offset=0;
+    let generation=0,last=false,offset=0,cursor29=null;
     p.append(b,status,list,more,all);
     if(scope&&back)p.append(btn("Zurück zur Speicherübersicht",back));
     b.oninput=()=>{generation++;more.hidden=true;list.replaceChildren();status.textContent="Größte oder Älteste wählen"};
     const show = async (old,append=false) => {
       const v=get(),ticket=++generation;
-      last=old;if(!append)offset=0;
+      last=old;if(!append){offset=0;cursor29=null}
       more.hidden=true;
-      const {items:result,more:hasMore}=await api("top",{...v,id:v.account,old,page27:true,offset,folder:scope?.id||0,children:!!children?.checked});
+      const {items:result,more:hasMore}=await api("top",{...v,id:v.account,old,page27:true,cursor29,offset:0,folder:scope?.id||0,children:!!children?.checked});
       if(ticket!==generation)return;
       if(!append)list.replaceChildren();
-      offset+=result.length;more.hidden=!hasMore;status.textContent=offset+" Treffer angezeigt";
+      cursor29=result.at(-1)||cursor29;offset+=result.length;more.hidden=!hasMore;status.textContent=offset+" Treffer angezeigt";
       for (const m of result)
         list.append(
           btn(

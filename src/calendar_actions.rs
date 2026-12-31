@@ -62,6 +62,17 @@ fn verify_target(db:&Connection,r:&Value,expected:&Value)->Result<()> {
     Ok(())
 }
 #[path="follow221.rs"] mod follow221;
+fn editable29(db:&Connection,row:&Value)->Result<()> {
+    let id=n(row,"id");
+    let guests=crate::meetings::details(db,id)?;
+    ensure!(guests["host"].is_null() && guests["pending"]!=true &&
+      ["members","drafts221"].iter().all(|k|guests[*k].as_array().is_some_and(Vec::is_empty)) &&
+      !db.query_row("SELECT EXISTS(SELECT 1 FROM meeting_inbox WHERE event=?)",[id],|r|r.get::<_,bool>(0))? &&
+      !s(row,"ical_raw").lines().any(|l|["ATTENDEE","ORGANIZER","RRULE","RDATE","RECURRENCE-ID"].iter().any(|k|l.to_ascii_uppercase().starts_with(*k))) &&
+      s(row,"recurrence").is_empty() && row["series_origin"].is_null() && s(row,"source_key").is_empty(),
+      "Nur eigene lokale Einzeltermine ohne Teilnehmer gemeinsam ändern.");
+    Ok(())
+}
 fn batch(db:&Connection,a:&Value)->Result<Value>{
     if a.get("dates221").is_some(){return follow221::create(db,a);}
     let changes=a["changes"].as_array().context(CHANGED)?;
@@ -81,6 +92,11 @@ fn batch(db:&Connection,a:&Value)->Result<Value>{
         let mut row=old.clone();
         for k in ["start","end","local_calendar","color","category","priority"] {
             if let Some(v)=change.get(k) {row[k]=v.clone();}
+        }
+        if change["clock29"]==true {
+            editable29(db,&old)?;
+            ensure!(!copy && s(&row,"end")>s(&row,"start"),CHANGED);
+            row["all_day"]=json!(0);
         }
         check_time(&row)?;
         verify_target(db,&row,&change["audience"])?;

@@ -125,32 +125,39 @@ const Work19=(()=>{
    if(!ids.length)return;
    const area=box();area.style.cssText="max-height:24vh;overflow:auto;grid-column:1/-1";
    const unique=saved("unique28",false),groups=[];
+   const loaded29=new Map();
    for(const id of ids){
      const search=state.prefs.saved_searches?.find(x=>x.id===id);if(!search)continue;
      const group=el("details"),body=box(),summary=el("summary",search.name);
      group.append(summary,body);area.append(group);
      groups.push({search,body,summary});
      group.ontoggle=async()=>{
-       if(!group.open||state.locked)return;
+       if(state.locked)return;
+       if(!group.open){
+         loaded29.delete(id);body.replaceChildren();summary.textContent=search.name;
+         for(const g of groups)if(g.body.parentElement.open){g.body.parentElement.ontoggle();break}
+         return
+       }
        try{
          const limits=saved("limits25",{}),limit=[5,10,25].includes(limits[id])?limits[id]:10;
          const r=await call("list",params24(search,0,limit));
-         if(!group.isConnected||state.locked)return;
+         if(!group.isConnected||!group.open||state.locked)return;loaded29.set(id,r);
          body.replaceChildren();
          for(const m of (r.rows||r.items||r).slice(0,limit)){const b=btn(m.sender+" · "+m.subject,()=>open(m.id));b.dataset.mid=m.id;body.append(b)}
          if(unique){
            const ranked=[];
            for(const g of groups){
              const cap=saved("limits25",{})[g.search.id]||10;
-             const data=g.search===search?r:await call("list",params24(g.search,0,cap));
+             const data=loaded29.get(g.search.id)||[];
              ranked.push(new Set((data.rows||data.items||data).slice(0,cap).map(x=>String(x.id))))
            }
            groups.forEach((g,i)=>{
              let visible=0;for(const mid of ranked[i])if(!ranked.slice(0,i).some(x=>x.has(mid)))visible++;
-             g.summary.textContent=g.search.name+" · "+visible;
+             g.summary.textContent=g.search.name+(loaded29.has(g.search.id)?" · "+visible:"");
              for(const b of g.body.querySelectorAll("[data-mid]")){
                b.hidden=ranked.slice(0,i).some(x=>x.has(b.dataset.mid));
                const other=groups.filter((x,j)=>j>i&&ranked[j].has(b.dataset.mid));
+               b.title="";if(!other.length&&b.dataset.also){b.lastChild.remove();delete b.dataset.also}
                if(other.length){b.title="Auch in "+other.map(x=>x.search.name).join(", ");if(!b.dataset.also){b.append(" ↔");b.dataset.also="1"}}
              }
            })
@@ -234,7 +241,7 @@ const Work19=(()=>{
     }).filter(Boolean);
     title.value=sets[pick.value]?.title||"";for(const [s,c] of checks)c.checked=order.includes(s)
   };
-  const title=input(p,"Name der Kombination"),valid=()=>{if(unresolved)throw Error("Fehlende Suchen zuerst ersetzen.");if(!order.length||order.length>3)throw Error("Eine bis drei Suchen wählen.")};
+  const title=input(p,"Name der Kombination"),valid=()=>{if(unresolved)throw Error("Fehlende Suchen zuerst ersetzen.");if(!order.length||order.length>4)throw Error("Eine bis vier Suchen wählen.")};
   p.append(btn("Kombination speichern",()=>{valid();const t=title.value.trim();if(!t)throw Error("Name fehlt.");save("sets",[...sets.filter(v=>v.title!==t),{title:t,items:order.map(s=>({id:s.id,name:s.name}))}]);groups()}),btn("Kombination löschen",()=>{if(pick.value!==""){sets.splice(+pick.value,1);save("sets",sets);groups()}}));
   const unique=check(p,"Nur im ersten passenden Bereich zeigen",saved("unique28",false));
   unique.onchange=()=>save("unique28",unique.checked);
@@ -242,16 +249,40 @@ const Work19=(()=>{
     btn("Bereiche im Posteingang entfernen",()=>{save("home24",[]);notify("Bereiche entfernt.")}),
     btn("Zusammenführen",async()=>{valid();await merged24(out,[...order])}));
   p.append(btn("Gruppen laden",async()=>{
-   valid();out.replaceChildren();const seen=new Set();
+   valid();out.replaceChildren();const byId=new Map(),groups29=[];
+   function update29(id){
+      const links=byId.get(id)||[];
+      links.sort((a,b)=>a.group.rank-b.group.rank);
+      for(const [idx,{b,group}] of links.entries()){
+         const hide=unique.checked&&idx>0;
+         if(b.hidden!==hide){group.count+=hide?-1:1;b.hidden=hide}
+         group.head.textContent=group.name+" · "+group.count;
+         const names=links.filter(x=>x.b!==b).map(x=>x.group.name);
+         b.title=names.length?"Auch in "+names.join(", "):"";
+         b.textContent=b.dataset.base29+(names.length?" ↔":"");
+         b.setAttribute("aria-label",b.textContent+" "+b.title);
+         b.onkeydown=e=>{
+           if(e.key==="ArrowRight"&&names.length){
+             e.preventDefault();const next=links[(idx+1)%links.length].group;
+             next.head.parentElement.open=true;next.head.focus()
+           }
+         }
+      }
+   }
+   unique.onchange=()=>{save("unique28",unique.checked);byId.forEach((v,id)=>update29(id))};
+
    for(const s of [...order]){
     const g=el("details");g.open=true;g.append(el("summary",s.name));out.append(g);
     const params={...s.filters,...Mail14.scopes(s.filters||{}),kind:s.folder_only?s.kind||"all":"all",folder:s.folder_only?s.folder_id||0:0,query:s.query||"",account:s.account_id||0,local_only:!!s.local_only,search_active:true,limit:25};
+    const info={rank:groups29.length,name:s.name,head:g.querySelector("summary"),count:0};groups29.push(info);info.head.textContent=s.name+" · 0";
     let pages=[],revision=0;
     const signature=rows=>JSON.stringify(rows.map(x=>[x.id,x.subject,x.unread,x.starred,x.folder_id]));
     const refresh=btn("Neue Treffer anzeigen",async()=>{
       const scroll=$("#dialog-body"),top=scroll.getBoundingClientRect().top;
       const anchor=[...g.querySelectorAll(".item21")].find(x=>x.getBoundingClientRect().bottom>=top);
       const y=anchor?.getBoundingClientRect().top,amount=pages.length;
+      for(const mid of local){byId.set(mid,(byId.get(mid)||[]).filter(v=>v.group!==info));update29(mid)}
+      info.count=0;info.head.textContent=s.name+" · 0";
       revision++;g.querySelectorAll(".item21,small").forEach(e=>e.remove());local.clear();offset=0;pages=[];refresh.hidden=true;
       for(let i=0;i<amount;i++){await load();if(more.hidden)break}
       const target=anchor&&g.querySelector('[data-mid="'+anchor.dataset.mid+'"]');if(target)scroll.scrollTop+=target.getBoundingClientRect().top-y
@@ -271,22 +302,16 @@ const Work19=(()=>{
     };g.classList.add("group21");
     let offset=0;const local=new Set(),more=btn("Weitere 25 Treffer",load);g.append(more);
     async function load(){
-     if(!g.isConnected||state.locked)return;more.disabled=true;
+     if(!g.isConnected||state.locked)return;const ticket29=revision;more.disabled=true;
      try{
       const r=await call("list",{...params,offset});
+      if(ticket29!==revision||!g.isConnected||AppLock.locked)return;
       const rows=(r.rows||r.items||r).slice(0,25);
-      for(const m of rows)if(!local.has(m.id)){const b=btn((seen.has(m.id)?"↔ ":"")+m.sender+" · "+m.subject,()=>open(m.id));b.classList.add("item21");b.dataset.mid=m.id;more.before(b);seen.add(m.id);local.add(m.id)}
-      if(unique.checked){
-        const first=new Map();
-        for(const group of out.querySelectorAll("details")){
-          let count=0;const head=group.querySelector("summary");head.dataset.name28??=head.textContent;
-          for(const row of group.querySelectorAll(".item21")){
-            const prev=first.get(row.dataset.mid);row.hidden=!!prev;
-            if(prev){if(!prev.dataset.more28){prev.append(" ↔");prev.dataset.more28="1"}prev.title="Auch in "+head.dataset.name28}
-            else{first.set(row.dataset.mid,row);count++}
-          }
-          head.textContent=head.dataset.name28+" · "+count
-        }
+      for(const m of rows)if(!local.has(m.id)){
+        const b=btn(m.sender+" · "+m.subject,()=>open(m.id));b.classList.add("item21");b.dataset.mid=m.id;b.dataset.base29=b.textContent;
+        more.before(b);local.add(m.id);info.count++;
+        if(!byId.has(m.id))byId.set(m.id,[]);
+        byId.get(m.id).push({b,group:info});update29(m.id)
       }
       pages.push({offset,sig:signature(rows)});
       

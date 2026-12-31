@@ -31,8 +31,8 @@ const AppUpdates = {
     try{
       this.busy=true;
       if(cmd==="appUpdateCheck")Comfort28.trace("GitHub-Prüfung gestartet");
-      let next=await call(cmd,args);
-      if(cmd==="appUpdateCheck")Comfort28.trace(next.error?"Prüfung fehlgeschlagen":next.skipped?"Version übersprungen":next.release?"Update verfügbar":"Aktuell");
+      let next;try{next=await call(cmd,args)}catch(e){if(cmd==="appUpdateInstall")Comfort28.pending29("");throw e}
+      if(cmd==="appUpdateCheck")Comfort28.trace(next.error?"Prüfung fehlgeschlagen":next.skipped?"Version übersprungen":next.release?"Update verfügbar":"Aktuell",next.release?.version);
       const startup=pending?.automatic ?? (cmd==="appUpdateCheck"&&args?.automatic===true);
       if(root!==state.root||next.error||next.skipped||!next.release||next.test||
          (startup&&!next.auto)||(pending&&next.key!==pending.key))return next;
@@ -49,9 +49,9 @@ const AppUpdates = {
           Comfort28.trace("Installation wartet auf Dialog oder laufende Arbeit");defer();
         }else{
           try{
-            await call("appUpdateInstall",{automatic:true,key:next.key});
+            Comfort28.pending29(next.release.version);await call("appUpdateInstall",{automatic:true,key:next.key});
           }catch(e){
-            next.deferred=e.message;Comfort28.trace(/Entwürfe/.test(e.message)?"Wartet auf offene Entwürfe":/Versand/.test(e.message)?"Wartet auf Versand":"Installation zurückgestellt");
+            Comfort28.pending29("");next.deferred=e.message;Comfort28.trace(/Entwürfe/.test(e.message)?"Wartet auf offene Entwürfe":/Versand/.test(e.message)?"Wartet auf Versand":"Installation zurückgestellt");
             if(/Schließe offene Entwürfe|Ein Versand läuft|UPDATE_BUSY/.test(e.message))defer();
             if(!pending)notify("Installation zurückgestellt · "+e.message);
             return next;
@@ -70,6 +70,7 @@ const AppUpdates = {
   },
   async startup(profile=state.root,attempt=0) {
     if(profile!==state.root||state.prefs.demo_mode||this.checked)return;
+    if(!AppLock.locked)Comfort28.verify29();
     const retry=()=>this.retry(profile,()=>this.startup(profile,attempt));
     if(this.busy||!this.ready(profile)){if(!this.wait28){this.wait28=true;Comfort28.trace(AppLock.locked?"Gesperrt":"Wartet auf Verbindung oder laufende Prüfung")}return retry()}
     this.wait28=false;
@@ -141,12 +142,12 @@ const AppUpdates = {
       if(data.downloaded)status.textContent=data.deferred?"Installation zurückgestellt · "+data.deferred:"Update bereit · "+release.version;
       if(data.downloaded)actions.append(button(data.deferred?"Jetzt fortsetzen":t("Jetzt installieren"),"download",async()=>{
         if(!await Planning133.confirmText(t("Update installieren"),t("Erstelle vor dem Update eine vollständige Sicherung und schließe alle Entwürfe. Sioni wird für die Installation beendet."),t("Installieren")))return;
-        await run("appUpdateInstall",{key,confirmed:true});
+        await run("appUpdateInstall",{key,confirmed:true},release.version);
       }));
       else actions.append(button(data.partial25?"Download fortsetzen · "+Math.floor(100*data.partial25/release.length)+" %":t("Update herunterladen"),"download",()=>run("appUpdateDownload",{key,confirmed:true})));
       actions.append(button(t("Diese Version überspringen"),"",()=>run("appUpdateSkip",{key})));
     }
-    async function run(cmd,args={}){
+    async function run(cmd,args={},target29=""){
       if(running || AppLock.locked)return;
       running=true;area.setAttribute("aria-busy","true");
       for(const field of area.querySelectorAll("input,button"))field.disabled=true;
@@ -154,6 +155,7 @@ const AppUpdates = {
       try{
         if(AppUpdates.busy)await new Promise(r=>document.addEventListener("sioni-update-idle",r,{once:true}));
         if(!area.isConnected&&cmd!=="appUpdateStatus")return;
+        if(cmd==="appUpdateInstall")Comfort28.pending29(target29);
         const data=await AppUpdates.process(cmd,args||{});
         if(cmd==="appUpdateInstall"){await DesktopOptions.requestClose({close_mode:"quit",explicit:true});return;}
         render(data);

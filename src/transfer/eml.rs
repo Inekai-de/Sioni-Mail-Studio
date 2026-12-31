@@ -153,7 +153,7 @@ pub(crate) fn copy28(store:&Store,db:&Connection,a:&serde_json::Value,stop:&Atom
  spans.push((i,start,start+p.raw_bytes.len()));
  }}
  ensure!(!names.is_empty(),"Keine separat entfernbaren Anlagen.");
- if s(a,"path").is_empty(){return Ok(json!({"files":names,"digest":original}))}
+ if s(a,"path").is_empty(){return Ok(json!({"files":names,"digest":original,"subject":db.query_row("SELECT subject FROM messages WHERE id=?",[id],|r|r.get::<_,String>(0))?}))}
  ensure!(s(a,"digest")==original,"Die Nachricht hat sich geändert.");
  let omit=a["omit"].as_array().context("Auswahl fehlt")?;
  let mut data=b"X-Sioni-Edited-Copy: attachments removed\r\n".to_vec();

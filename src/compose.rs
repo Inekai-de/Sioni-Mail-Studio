@@ -179,7 +179,8 @@ pub(crate) fn build_with_messages(
         // first draft save. No persistent temporary files are created.
         if let Some(card)=f["vcard28"].as_str(){
             ensure!(card.len()<=2_000_000&&card.starts_with("BEGIN:VCARD\r\nVERSION:3.0\r\n")&&card.ends_with("END:VCARD\r\n")&&card.split("\r\n").all(|line|line.is_empty()||line.starts_with(' ')||matches!(line.split(':').next(),Some("BEGIN"|"VERSION"|"FN"|"N"|"ORG"|"TITLE"|"EMAIL"|"TEL;TYPE=WORK"|"TEL;TYPE=CELL"|"TEL;TYPE=HOME"|"PHOTO;ENCODING=b;TYPE=JPEG"|"PHOTO;ENCODING=b;TYPE=PNG"|"PHOTO;ENCODING=b;TYPE=GIF"|"PHOTO;ENCODING=b;TYPE=WEBP"|"END"))),"Visitenkarte prüfen.");
-            parts=parts.singlepart(file_part("Kontakt.vcf".into(),card.as_bytes().to_vec(),ContentType::parse("text/vcard")?)?);
+            let name=s(f,"filename").strip_prefix("Kontakt-").and_then(|v|v.strip_suffix(".vcf")).and_then(|v|v.parse::<u64>().ok()).map(|id|format!("Kontakt-{id}.vcf")).unwrap_or_else(||"Kontakt.vcf".into());
+            parts=parts.singlepart(file_part(name,card.as_bytes().to_vec(),ContentType::parse("text/vcard")?)?);
             continue;
         }
         if let Some(encoded) = f.get("ink_png").and_then(Value::as_str) {
@@ -327,7 +328,7 @@ pub fn deliver(store: &Store, form: &Value, draft: bool) -> Result<Value> {
             set(
                 &tx,
                 &format!("draft_extra_{id}"),
-                &json!({"shared_send":delegation,"classification":form["classification"],"policy_lists":form["policy_lists"],"reply_due":s(form,"reply_due"),"mail_format":form["mail_format"],"is_reply":crate::reply_contacts::is_reply(form),"reply_name":form["reply_name"],"reply_name_address":form["reply_name_address"],"reply_check":form["reply_check"],"bcc":s(form,"bcc"),"in_reply_to":s(form,"in_reply_to"),"references":s(form,"references"),"importance":s(form,"importance"),"delivery16":form["delivery16"],"expires16":form["expires16"],"request_receipt":form["request_receipt"],"calendar":form["calendar"],"pgp":form["pgp"],"smime":form["smime"]}),
+                &json!({"slots29":if draft {form["slots29"].clone()}else{Value::Null},"shared_send":delegation,"classification":form["classification"],"policy_lists":form["policy_lists"],"reply_due":s(form,"reply_due"),"mail_format":form["mail_format"],"is_reply":crate::reply_contacts::is_reply(form),"reply_name":form["reply_name"],"reply_name_address":form["reply_name_address"],"reply_check":form["reply_check"],"bcc":s(form,"bcc"),"in_reply_to":s(form,"in_reply_to"),"references":s(form,"references"),"importance":s(form,"importance"),"delivery16":form["delivery16"],"expires16":form["expires16"],"request_receipt":form["request_receipt"],"calendar":form["calendar"],"pgp":form["pgp"],"smime":form["smime"]}),
             )?;
         }
         if old > 0 && old != id {

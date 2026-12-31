@@ -1377,7 +1377,7 @@ const MailTools = (() => {
     if(data.kind!=="pdf"||data.truncated)throw Error("Keine vollständige PDF");
     if(seen){
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data.data))),x=>x.toString(16).padStart(2,"0")).join("");
-      if(seen.has(hash))file.duplicate28=seen.get(hash);else seen.set(hash,file.filename)
+      file.hash29=hash;if(seen.has(hash))file.duplicate28=seen.get(hash);else seen.set(hash,file.filename)
     }
     const task=await MailDocuments.pdfDocument(data.data);
     try{
@@ -1436,7 +1436,7 @@ const MailTools = (() => {
           const item=options.at(-1),line=document.createElement("div"),input=document.createElement("input");
           line.className="toolrow";input.placeholder="Alle Seiten oder 1, 3–5";input.ariaLabel="Seiten · "+f.filename;input.maxLength=256;input.style.minWidth="0";
           const entry=document.createElement("div");entry.append(item.c.closest("label"),line);box.append(entry);
-          Object.assign(item,{input,n,entry});
+          Object.assign(item,{input,n,entry,hash:f.hash29});
           const move=delta=>{
             const i=options.indexOf(item),other=options[i+delta];if(!other)return;
             if(delta<0)other.entry.before(entry);else other.entry.after(entry);
@@ -1449,6 +1449,23 @@ const MailTools = (() => {
         catch(e){note("Ausgelassen · "+f.filename+" · "+e.message)}
       }
     }
+    }
+    if(kind==="pdf"){
+      const total=document.createElement("strong");
+      function sum(){
+        let pages=0,count=0,invalid=false;
+        for(const o of options)if(o.input){
+          o.input.setCustomValidity("");
+          if(!o.c.checked)continue;
+          try{pages+=pageSet27(o.input.value,o.n)?.size??o.n;count++}
+          catch(e){invalid=true;o.input.setCustomValidity(e.message)}
+        }
+        total.textContent=invalid?"Bitte Seitenbereiche prüfen.":count+" PDF · "+pages+" Druckseiten ohne Begleitmail";
+      }
+      box.addEventListener("input",sum);sum();box.prepend(total);
+      if(ids.length>1)box.prepend(button("Je Inhalt nur eine Kopie","",()=>{
+        const hashes=new Set();for(const o of options)if(o.c.checked&&o.hash){o.c.checked=!hashes.has(o.hash);hashes.add(o.hash)}sum()
+      }))
     }
     modal(ids.length>1?"PDF-Anlagen gesammelt drucken":kind==="pdf"?"E-Mail und PDF-Anlagen":"Unterhaltung drucken",box,async()=>{
       const parts26=options.filter(x=>x.c.checked).map(x=>x.id);
