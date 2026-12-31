@@ -124,10 +124,12 @@ const Work19=(()=>{
    const ids=saved("home24",[]);
    if(!ids.length)return;
    const area=box();area.style.cssText="max-height:24vh;overflow:auto;grid-column:1/-1";
+   const unique=saved("unique28",false),groups=[];
    for(const id of ids){
      const search=state.prefs.saved_searches?.find(x=>x.id===id);if(!search)continue;
      const group=el("details"),body=box(),summary=el("summary",search.name);
      group.append(summary,body);area.append(group);
+     groups.push({search,body,summary});
      group.ontoggle=async()=>{
        if(!group.open||state.locked)return;
        try{
@@ -135,7 +137,24 @@ const Work19=(()=>{
          const r=await call("list",params24(search,0,limit));
          if(!group.isConnected||state.locked)return;
          body.replaceChildren();
-         for(const m of (r.rows||r.items||r).slice(0,limit))body.append(btn(m.sender+" · "+m.subject,()=>open(m.id)));
+         for(const m of (r.rows||r.items||r).slice(0,limit)){const b=btn(m.sender+" · "+m.subject,()=>open(m.id));b.dataset.mid=m.id;body.append(b)}
+         if(unique){
+           const ranked=[];
+           for(const g of groups){
+             const cap=saved("limits25",{})[g.search.id]||10;
+             const data=g.search===search?r:await call("list",params24(g.search,0,cap));
+             ranked.push(new Set((data.rows||data.items||data).slice(0,cap).map(x=>String(x.id))))
+           }
+           groups.forEach((g,i)=>{
+             let visible=0;for(const mid of ranked[i])if(!ranked.slice(0,i).some(x=>x.has(mid)))visible++;
+             g.summary.textContent=g.search.name+" · "+visible;
+             for(const b of g.body.querySelectorAll("[data-mid]")){
+               b.hidden=ranked.slice(0,i).some(x=>x.has(b.dataset.mid));
+               const other=groups.filter((x,j)=>j>i&&ranked[j].has(b.dataset.mid));
+               if(other.length){b.title="Auch in "+other.map(x=>x.search.name).join(", ");if(!b.dataset.also){b.append(" ↔");b.dataset.also="1"}}
+             }
+           })
+         }
          if(!body.children.length)body.textContent="Keine Treffer.";
          const amount=el("select");amount.ariaLabel="Trefferzahl · "+search.name;
          for(const v of [5,10,25])amount.add(new Option(v+" Treffer",v));amount.value=limit;
@@ -217,6 +236,8 @@ const Work19=(()=>{
   };
   const title=input(p,"Name der Kombination"),valid=()=>{if(unresolved)throw Error("Fehlende Suchen zuerst ersetzen.");if(!order.length||order.length>3)throw Error("Eine bis drei Suchen wählen.")};
   p.append(btn("Kombination speichern",()=>{valid();const t=title.value.trim();if(!t)throw Error("Name fehlt.");save("sets",[...sets.filter(v=>v.title!==t),{title:t,items:order.map(s=>({id:s.id,name:s.name}))}]);groups()}),btn("Kombination löschen",()=>{if(pick.value!==""){sets.splice(+pick.value,1);save("sets",sets);groups()}}));
+  const unique=check(p,"Nur im ersten passenden Bereich zeigen",saved("unique28",false));
+  unique.onchange=()=>save("unique28",unique.checked);
   p.append(btn("Im Posteingang anzeigen",()=>{valid();save("home24",order.map(s=>s.id));notify("Beim nächsten Öffnen des Posteingangs sichtbar.")}),
     btn("Bereiche im Posteingang entfernen",()=>{save("home24",[]);notify("Bereiche entfernt.")}),
     btn("Zusammenführen",async()=>{valid();await merged24(out,[...order])}));
@@ -255,6 +276,18 @@ const Work19=(()=>{
       const r=await call("list",{...params,offset});
       const rows=(r.rows||r.items||r).slice(0,25);
       for(const m of rows)if(!local.has(m.id)){const b=btn((seen.has(m.id)?"↔ ":"")+m.sender+" · "+m.subject,()=>open(m.id));b.classList.add("item21");b.dataset.mid=m.id;more.before(b);seen.add(m.id);local.add(m.id)}
+      if(unique.checked){
+        const first=new Map();
+        for(const group of out.querySelectorAll("details")){
+          let count=0;const head=group.querySelector("summary");head.dataset.name28??=head.textContent;
+          for(const row of group.querySelectorAll(".item21")){
+            const prev=first.get(row.dataset.mid);row.hidden=!!prev;
+            if(prev){if(!prev.dataset.more28){prev.append(" ↔");prev.dataset.more28="1"}prev.title="Auch in "+head.dataset.name28}
+            else{first.set(row.dataset.mid,row);count++}
+          }
+          head.textContent=head.dataset.name28+" · "+count
+        }
+      }
       pages.push({offset,sig:signature(rows)});
       
       offset+=rows.length;more.hidden=rows.length<25;if(!offset)g.append(el("small","Keine Treffer."))
@@ -272,7 +305,7 @@ const Work19=(()=>{
   const [a,b]=saved("times",["18:00","09:00"]),last=saved("last",0);
   const target=(clock,work)=>{const d=new Date();d.setHours(...clock.split(":").map(Number),0,0);if(work||d<=new Date())d.setDate(d.getDate()+1);while(work&&[0,6].includes(d.getDay()))d.setDate(d.getDate()+1);return d};
   const today=target(a,false);
-  return [[(today.toDateString()===new Date().toDateString()?"Heute ":"Morgen ")+a,"clock",()=>apply(+target(a,false)/1000)],["Nächster Werktag · "+b,"calendar",()=>apply(+target(b,true)/1000)],...(last?[["Wieder in "+last+" Minuten","clock",()=>apply(Math.floor(Date.now()/1000)+last*60)]]:[])]
+  return [["Mein nächster Arbeitstag …","calendar",()=>Comfort28.snooze(apply)],[(today.toDateString()===new Date().toDateString()?"Heute ":"Morgen ")+a,"clock",()=>apply(+target(a,false)/1000)],["Nächster Werktag · "+b,"calendar",()=>apply(+target(b,true)/1000)],...(last?[["Wieder in "+last+" Minuten","clock",()=>apply(Math.floor(Date.now()/1000)+last*60)]]:[])]
  }
  const tabs=[],closed=[];let current=0,remember=false,initialized="";
  const pinned=new Set();

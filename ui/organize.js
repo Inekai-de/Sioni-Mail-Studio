@@ -172,6 +172,12 @@ const Organize = (() => {
   const normalized = new WeakMap();
   function test(rule,m) {
     if(!rule?.enabled || !color(rule.color))return false;
+    if(rule.any28){
+      return !!((rule.unread&&(m.thread_unread??m.unread))||(rule.attachment&&(m.thread_attachments??m.has_attachments))||
+        (rule.starred&&m.marked135)||(rule.favorite14&&m.favorite135)||(rule.category&&(m.category===rule.category||m.labels14?.includes(rule.category)))||
+        (rule.sender&&(fold(m.sender).includes(fold(rule.sender))||fold(m.sender_name).includes(fold(rule.sender))))||
+        (rule.recipient&&fold(m.recipient).includes(fold(rule.recipient)))||(rule.subject&&fold(m.subject).includes(fold(rule.subject))))
+    }
     if(rule.unread && !(m.thread_unread??m.unread))return false;
     if(rule.attachment && !(m.thread_attachments??m.has_attachments))return false;
     if(rule.starred && !m.marked135)return false;
@@ -218,9 +224,9 @@ const Organize = (() => {
     for(const name of new Set([...cats(),item.category].filter(Boolean)))categories.add(new Option(name,name));
     categories.value=item.category;
     fields.append(field(tr("Kategorie"),categories));form.category=categories;
-    body.append(node("p","dialog-detail",tr("Alle gewählten Bedingungen müssen zutreffen. Die erste passende Regel bestimmt das Aussehen.")),fields);
+    body.append(node("p","dialog-detail",tr("Standardmäßig müssen alle Bedingungen zutreffen. Die erste passende Regel bestimmt das Aussehen.")),fields);
     const toggles=node("div","fields2");body.append(toggles);
-    for(const [key,text] of [["unread","Ungelesen"],["attachment","Mit Anhang"],["starred","Markiert"],["favorite14","Mail-Favorit"],["bold","Fett"],["italic","Kursiv"],["enabled","Aktiv"]]){
+    for(const [key,text] of [["any28","Mindestens eine Bedingung (ODER)"],["unread","Ungelesen"],["attachment","Mit Anhang"],["starred","Markiert"],["favorite14","Mail-Favorit"],["bold","Fett"],["italic","Kursiv"],["enabled","Aktiv"]]){
       const option=check(tr(text),item[key]);
       form[key]=option.querySelector("input");form[key].name=key;
       toggles.append(option);
@@ -278,7 +284,7 @@ const Organize = (() => {
     const p=node("div","org-style-editor");let active=true;
     rules().forEach((r,i)=>{
       if(!test(r,m))return;
-      const b=button((active?"Aktiv":"Ebenfalls passend")+" · "+(i+1)+". "+r.name+" · Bearbeiten","edit",()=>styleEditor(i));
+      const b=button((active?"Aktiv":"Ebenfalls passend")+" · "+(i+1)+". "+r.name+(r.any28?" · ODER · "+["sender","recipient","subject","category","unread","attachment","starred","favorite14"].filter(k=>r[k]&&test({enabled:true,color:r.color,[k]:r[k]},m)).map(k=>({sender:"Absender",recipient:"Empfänger",subject:"Betreff",category:"Kategorie",unread:"Ungelesen",attachment:"Anhang",starred:"Markiert",favorite14:"Favorit"})[k]).join(", "):"")+" · Bearbeiten","edit",()=>styleEditor(i));
       b.style.borderLeft="5px solid "+r.color;p.append(b);active=false;
     });
     if(active)p.append(node("p","","Keine passende Formatierungsregel."));

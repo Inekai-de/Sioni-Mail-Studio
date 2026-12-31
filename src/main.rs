@@ -124,6 +124,7 @@ mod mail_ipc;
 #[cfg(test)]
 mod smtp_roundtrip_tests;
 mod outbox;
+mod comfort28;
 mod outlook;
 mod smime;
 mod planning;
@@ -188,6 +189,7 @@ fn main() {
 }
 #[cfg(windows)]
 fn start() -> anyhow::Result<()> {
+    comfort28::init();
     if let Some(pid) = std::env::args_os().skip_while(|a| a != "--resume-after-restore" && a != "--resume-after-profile")
         .nth(1).and_then(|a| a.to_str()?.parse::<u32>().ok()) {
         profile::wait_for_previous(pid)?;

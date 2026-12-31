@@ -2679,3 +2679,10 @@ p.inspection-warnings { padding-left:10px; }
 .delete-tools .selection26 option{text-indent:0}
 .delete-tools .selection-arrow::after{content:"";position:absolute;inset:0;margin:auto;width:10px;height:6px;pointer-events:none;background:currentColor;clip-path:polygon(0 15%,10% 0,50% 70%,90% 0,100% 15%,50% 100%);forced-color-adjust:none}
 @media(forced-colors:active){.delete-tools .selection-arrow::after{background:ButtonText}}
+
+/* Only the optional task board changes dialog width. */
+#dialog:has(.board28){width:min(1080px,96vw)}
+.board28{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px;align-items:start}
+.board28>div{min-height:110px;min-width:0}
+.board28>div>div{border:1px solid var(--border, #80808066);border-radius:5px;padding:8px;overflow-wrap:anywhere;cursor:grab}
+.board28 select{max-width:100%;width:100%}

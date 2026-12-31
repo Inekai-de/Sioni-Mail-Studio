@@ -59,13 +59,13 @@ const SentTools = (() => {
     },tr("Teams öffnen"));
     document.querySelector("#dialog .cancel").focus();
   }
-  function report(status) {
+  function report(status,id) {
     const box=panel();
     box.append(element("strong",tr("Rückruf angefordert")),
       element("p",tr("Microsoft hat die Anfrage angenommen. Ob die Nachricht entfernt wurde, erfährst du im Rückrufbericht.")));
     if(status.at)box.append(element("p",dateTime(new Date(status.at*1000).toISOString()),"dialog-detail"));
     box.append(web());
-    modal(tr("Nachrichtenrückruf"),box);
+    modal(tr("Nachrichtenrückruf"),box);Comfort28.reports(id,box).catch(showError);
   }
   function problem(error) {
     const box=panel();
@@ -99,7 +99,7 @@ const SentTools = (() => {
           const status=await call("sentTools",{...link,op:"request",token:found.token});
           if(!box.closest("dialog[open]") || AppLock.locked)return;
           if(status.state!=="requested")throw Error(tr("Microsoft hat die Anfrage nicht bestätigt. Bitte vor einem neuen Versuch den Rückrufbericht prüfen."));
-          report(status);
+          report(status,id);
         } catch(e) { if(box.closest("dialog[open]") && !AppLock.locked)problem(e); }
       },tr("Rückruf anfordern"));
       document.querySelector("#dialog .cancel").focus();
@@ -107,7 +107,7 @@ const SentTools = (() => {
   }
   async function recall(id) {
     const data=await local(id);
-    if(data.status?.state==="requested")return report(data.status);
+    if(data.status?.state==="requested")return report(data.status,id);
     const box=panel();summary(box,data);
     if(!data.eligible){
       box.append(element("p",tr("Die lokale Kopie kann keinem eigenen gesendeten Original sicher zugeordnet werden.")),web());

@@ -40,6 +40,17 @@ Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzli
 
 Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.
 
+## Neu in 2.8
+
+- Doppelklick im Monatskalender öffnet den gewählten Termin. Bei nur einem Termin genügt ein Doppelklick auf den Tag. Für einen weiteren Eintrag „Termin hinzufügen“ wählen.
+- Bei „Ganztägig“ fehlen feste Uhrzeiten. Haken entfernen, Beginn und Ende setzen und speichern. Unter „Wiederholung“ lassen sich einzelne Tage mit denselben Uhrzeiten anlegen. Änderungen im Wiederholungsdialog gelten nur für die Kopien.
+- Anfragen nach Lesebestätigungen gemeinsam prüfen, Sperrgründe und Entscheidungen nachlesen. Kein automatischer Versand.
+- Lokale Nachrichtentitel, Hinweise pro Unterhaltung, Schnellfilter, Suchgruppen ohne doppelte Treffer und alternative Bedingungen für Formatierungsregeln.
+- Verspätete geplante Nachrichten auf Wunsch anhalten, mehrere Versandzeiten verschieben, Newsletter nach einer Abmeldung beobachten und Rückrufberichte zuordnen.
+- PDF-Anlagen mehrerer Mails gemeinsam drucken, einzelne Anlagen aus einer EML-Kopie entfernen und Kontakte als VCF-Datei weitergeben.
+- Freie Zeiten einfügen, Tageslimits setzen, eigene Arbeitstage und Feiertage berücksichtigen sowie lokale Aufgaben auf einem Board verschieben.
+- Unter Updates die letzten zehn Schritte prüfen. Für einen einmaligen Diagnosestart beim Start Umschalt gedrückt halten oder --diagnose verwenden. Automatischer Abruf, Versand und Updates pausieren in dieser Sitzung.
+
 ## Neu in 2.7.1
 
 - Der Pfeil neben „Alle auswählen“ sitzt mittig. Das Auswahlfeld bleibt gleich groß.

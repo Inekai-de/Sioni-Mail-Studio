@@ -411,7 +411,7 @@ pub fn narrow(source: String, a: &Value, order: &str) -> String {
         ""
     };
     let due = if follow.is_empty() { "NULL" } else { "u.due" };
-    format!("SELECT m.id,m.account_id,m.folder_id,m.subject,m.sender,m.sender_name,(SELECT expires FROM expiration16 WHERE mid=m.id) AS expires16,m.sender_key AS sender_key139,
+    format!("SELECT m.id,m.account_id,m.folder_id,m.subject,(SELECT title FROM titles28 WHERE mid=m.id) AS title28,m.sender,m.sender_name,(SELECT expires FROM expiration16 WHERE mid=m.id) AS expires16,m.sender_key AS sender_key139,
         m.date,unixepoch(m.date) AS date_epoch,m.size,m.unread,m.category,
         coalesce(nullif(trim(m.sender_name),''),m.sender) AS display_sender,m.has_attachments,
         {due} AS followup_due,coalesce(x.pinned,0) AS pinned,coalesce(x.wake,0) AS wake,q.due AS send_due

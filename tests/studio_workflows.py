@@ -80,7 +80,7 @@ def check(program, browser_path, root, scenario=None, picker=None, locale=None):
             return r.fulfill(path=target,content_type=mimetypes.guess_type(name)[0] or "application/octet-stream")
         try:
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path=browser_path)
+                browser=pw.chromium.launch(executable_path=browser_path,args=["--lang=de"] if locale=="de-DE" else [])
                 ctx=browser.new_context(locale=locale,viewport={"width":1550,"height":900})
                 ctx.expose_function("nativeRequest",request);ctx.route("**/*",route)
                 def window(mode,settings):

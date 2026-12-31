@@ -2,9 +2,9 @@
 
 [Deutsch](README.md) · **English**
 
-**[Download installer (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.7.1/Sioni_Mail_Studio_2.7.1_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.7.1/Sioni_Mail_Studio_2.7.1_Portable_x64.zip)** · [Source package](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.7.1/Sioni_Mail_Studio_2.7.1_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.7.1/SHA256SUMS.txt)
+**[Download installer (EXE)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Setup_Windows_x64.exe)** · **[Portable ZIP](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Portable_x64.zip)** · [Source package](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Quellcode.zip) · [SHA-256](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/SHA256SUMS.txt)
 
-[![Version 2.7.1](https://img.shields.io/badge/Version-2.7.1-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.7.1) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Languages](https://img.shields.io/badge/Languages-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
+[![Version 2.8](https://img.shields.io/badge/Version-2.8-1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/tag/v2.8) ![Windows x64](https://img.shields.io/badge/Windows-x64-155399) ![Languages](https://img.shields.io/badge/Languages-6-087966) ![Portable ZIP](https://img.shields.io/badge/Portable-ZIP-087966) [![MIT](https://img.shields.io/badge/License-MIT-6450ad)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/Inekai-de/Sioni-Mail-Studio/total?color=1469b8)](https://github.com/Inekai-de/Sioni-Mail-Studio/releases)
 
 Manage several IMAP and POP3 accounts, calendars, contacts, attachments, tasks and notes in a single Windows app. Sioni Mail Studio is a free email client written in Rust, without AI features.
 
@@ -12,6 +12,13 @@ Manage several IMAP and POP3 accounts, calendars, contacts, attachments, tasks a
 Deutsch · English · Español · Français · Italiano · Português
 
 ![Two inboxes, colour-coded favourites and an open message](screenshots/posteingang.png)
+
+## New in 2.8
+
+- Edit a single appointment directly from its day in month view. Follow-up dates keep the chosen times and duration.
+- Review receipt requests and decisions, set local titles, control thread notifications and combine search and formatting rules.
+- Manage delayed mail, track newsletter and recall reports, print PDFs from multiple emails, export an EML copy with selected attachments removed and share vCards.
+- Suggest available times, respect working days and holidays, manage local tasks on a board and inspect update history. Hold Shift on launch or pass --diagnose for a temporary diagnostic session.
 
 ## New in 2.7.1
 
@@ -50,7 +57,7 @@ Search groups in your inbox, custom attachment types, per-date meeting times and
 
 - **Installer** installs Mail Studio or updates an existing installation. Microsoft Edge WebView2 is required.
 - **Portable ZIP** is for a new portable installation. Extract everything into a writable folder and run `SioniMailStudio.exe`.
-- **[Portable update](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.7.1/Sioni_Mail_Studio_2.7.1_Portable_Update_x64.exe)** updates an existing portable folder. Back up your entire profile and check that you can restore it first.
+- **[Portable update](https://github.com/Inekai-de/Sioni-Mail-Studio/releases/download/v2.8/Sioni_Mail_Studio_2.8_Portable_Update_x64.exe)** updates an existing portable folder. Back up your entire profile and check that you can restore it first.
 
 The Windows packages are unsigned. The installer was tested under Wine. Testing on Windows 11 with WebView2 and antivirus software is still pending.
 

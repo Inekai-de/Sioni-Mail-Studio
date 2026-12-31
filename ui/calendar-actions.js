@@ -678,11 +678,16 @@ const Follow221=(()=>{
     }
     return {start:stamp(t),end:x.end?stamp(end):""};
   }
-  function picker(box,x,revision){
+  function picker(box,x,revision,editor=null){
     const override=new Map(),resources=new Map(),completed=new Set();
     function current24(){
-      const field=k=>document.querySelector("#i-"+k);
-      return x.id?x:{...x,title:field("title")?.value||"",location:field("location")?.value||"",start:field("start")?.value||x.start,end:field("end")?.value||"",all_day:field("all_day")?.checked??x.all_day}
+      if(!editor)return x;
+      const field=k=>editor.querySelector("#i-"+k);
+      const all=field("all_day").checked,end=field("end").value;
+      let finish=end;
+      if(all&&end){const d=noon(end);d.setDate(d.getDate()+1);finish=day(d)}
+
+      return {...x,title:field("title")?.value||"",location:field("location")?.value||"",start:field("start")?.value||x.start,end:finish,all_day:field("all_day")?.checked??x.all_day}
     }
     function entry24(data,date){
       const base=move(data,date),change=override.get(date);
@@ -697,12 +702,13 @@ const Follow221=(()=>{
       return base
     }
     async function check24(date,output){
+      const token=String(1+Number(output.dataset.check28||0));output.dataset.check28=token;
       try{
         const data=current24(),v=entry24(data,date),a=new Date(v.start+(data.all_day?"T00:00":"")),b=new Date((v.end||v.start)+(data.all_day?"T00:00":""));
-        if(data.all_day)b.setDate(b.getDate()+1);
+        if(data.all_day&&!v.end)b.setDate(b.getDate()+1);
         const until=new Date(b);until.setDate(until.getDate()+1);
         const data24=await Planner.occurrences(day(a),day(until),true);
-        if(!output.isConnected||state.locked)return;
+        if(!output.isConnected||state.locked||output.dataset.check28!==token)return;
         const names=new Set();
         for(const row of data24.items){
           if(row.busy===false)continue;
@@ -735,7 +741,7 @@ const Follow221=(()=>{
     });
     box.append(poll);
     function draw(){
-      poll.hidden=chosen.size<2||!!x.all_day;
+      poll.hidden=chosen.size<2||!!current24().all_day;
       title.textContent=month.toLocaleDateString("de-DE",{month:"long",year:"numeric"});
       grid.replaceChildren();
       for(const d of ["Mo","Di","Mi","Do","Fr","Sa","So"])grid.append(el("small",d));
@@ -743,7 +749,7 @@ const Follow221=(()=>{
       for(let i=0;i<(d.getDay()+6)%7;i++)grid.append(el("span"));
       while(d.getMonth()===month.getMonth()){
         const date=day(d),b=button(String(d.getDate()),null,()=>{
-          if(chosen.has(date))chosen.delete(date);else chosen.add(date);
+          if(chosen.has(date)){chosen.delete(date);override.delete(date)}else chosen.add(date);
           draw();grid.querySelector('[data-date="'+date+'"]')?.focus({preventScroll:true});
         });
         b.dataset.date=date;b.title=pretty(date);b.setAttribute("aria-label",b.title);
@@ -769,6 +775,7 @@ const Follow221=(()=>{
       const total=chosen.size+(x.id?0:1);
       submit.textContent=total>1?total+" "+tr("Termine erstellen"):tr("Termin erstellen");
     }
+    box.refreshTime28=draw;
     draw();
     let preview=[];
     guests.type="checkbox";
@@ -808,7 +815,7 @@ const Follow221=(()=>{
       if(data.local_calendar!=x.local_calendar)throw Error(tr("Bitte nach dem Kalenderwechsel die Tage erneut auswählen."));
       const dates221=[...chosen].sort().map(date=>entry24(data,date));
       if(!x.id)dates221.unshift({start:data.start,end:data.end});
-      const result=await call("calendarBatch",{revision,source221:x.id||0,draft221:x.id?null:data,dates221,guests221:guests.checked,preview221:preview,audience});
+      const result=await call("calendarBatch",{revision,source221:x.id||0,draft221:x.id?null:data,timing28:x.id&&editor?{all_day:!!data.all_day,start:data.start,end:data.end,location:data.location}:null,dates221,guests221:guests.checked,preview221:preview,audience});
       committed=true;CalendarActions.remember(result);
       await CalendarActions.refresh221();
       notify(result.after.length+" "+tr(result.after.length===1?"Termin erstellt":"Termine erstellt"));
@@ -837,7 +844,10 @@ const Follow221=(()=>{
     panel.className="repeat221";rule.closest("label").after(panel);
     const submit=$("#dialog .submit"),label=submit.textContent;
     let edited=false;
-    body.addEventListener("input",e=>{if(x.id&&e.target!==rule&&!panel.contains(e.target)&&e.target.matches("input,textarea,select"))edited=true;});
+    body.addEventListener("input",e=>{if(x.id&&!["i-start","i-end","i-all_day","i-location"].includes(e.target.id)&&e.target!==rule&&!panel.contains(e.target)&&e.target.matches("input,textarea,select"))edited=true;});
+    body.addEventListener("change",e=>{
+      if(rule.value==="follow221"&&["i-start","i-end","i-all_day","i-location"].includes(e.target.id))panel.refreshTime28?.()
+    });
     let save,custom;
     function update(){
       panel.replaceChildren();submit.textContent=label;save=custom=null;
@@ -848,8 +858,8 @@ const Follow221=(()=>{
       if(rule.value==="follow221"){
         const base=x.id?x:{start:body.querySelector("#i-start").value,all_day:body.querySelector("#i-all_day").checked,local_calendar:book?.value.startsWith("local:")?Number(book.value.slice(6)):null};
         if(!base.start){rule.value="";return notify(tr("Bitte zuerst den Beginn festlegen."))}
-        if(x.id)panel.append(el("small",tr("Die gespeicherten Angaben werden übernommen. Der ursprüngliche Termin bleibt unverändert.")));
-        save=picker(panel,base,revision);
+        if(x.id)panel.append(el("small",tr("Uhrzeit, Dauer und Ort aus diesem Fenster gelten für die Folgetermine. Der ursprüngliche Termin bleibt unverändert.")));
+        save=picker(panel,base,revision,body);
       }else if(rule.value==="custom221"){
         const fields=el("div");fields.className="fields2";panel.append(fields);
         function field(text,control){const l=el("label",tr(text));l.className="field";l.append(control);fields.append(l);return control}
@@ -866,7 +876,7 @@ const Follow221=(()=>{
       if(rule.value==="custom221")data.recurrence=custom();
       if(rule.value!=="follow221")return false;
       if(edited)throw Error(tr("Bitte die Änderungen zuerst als Einzeltermin speichern und den Termin erneut öffnen."));
-      data.recurrence="";await save(x.id?x:data);return true;
+      data.recurrence="";await save(x.id?{...x,start:data.start,end:data.end,all_day:data.all_day,location:data.location}:data);return true;
     };
   }
   return {open,move,options,bind};

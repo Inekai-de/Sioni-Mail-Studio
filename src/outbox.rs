@@ -90,6 +90,7 @@ pub fn enqueue(store: &Store, form: &Value) -> Result<Value> {
         "INSERT INTO scheduled_mail(message_id,token,due,envelope) VALUES(?,?,?,?)",
         params![id, token, due, json!(envelope).to_string()],
     )?;
+    if due>now {tx.execute("INSERT OR IGNORE INTO plans28 VALUES(?)",[id])?;}
     if n(form,"archive26")>0 {
         ensure!(tx.execute("INSERT INTO archive_answer26 SELECT ?,m.id,m.filing_revision FROM messages m JOIN folders f ON m.folder_id=f.id WHERE m.id=? AND f.kind='inbox' AND f.trash_root IS NULL AND m.account_id=?",params![id,n(form,"archive26"),account])?==1,"Antwortkonto oder Posteingang hat sich geändert. Bitte ohne Archivierung senden.");
     }
@@ -164,6 +165,7 @@ pub fn change(db: &Connection, id: i64, op: &str, due: i64) -> Result<()> {
 
 pub(crate) fn claim(db: &Connection, now: i64) -> Result<Option<i64>> {
     let tx = db.unchecked_transaction()?;
+    crate::comfort28::hold(&tx,now)?;
     let next=tx.query_row("SELECT message_id FROM scheduled_mail WHERE state='ready' AND due<=? ORDER BY due,message_id LIMIT 1",[now],|r|r.get::<_,i64>(0)).optional()?;
     if let Some(id) = next {
         tx.execute(
@@ -189,6 +191,7 @@ pub(crate) fn accepted(db: &Connection, id: i64, account: i64) -> Result<()> {
         )? == 1,
         "Der Versandstatus hat sich geändert."
     );
+    tx.execute("UPDATE decisions28 SET action='Gesendet',stamp=unixepoch() WHERE outgoing=?",[id])?;
     let sent = store::folder(&tx, Some(account), "Gesendet", "sent", None)?;
     tx.execute(
         "UPDATE messages SET folder_id=?,date=?,unread=0,

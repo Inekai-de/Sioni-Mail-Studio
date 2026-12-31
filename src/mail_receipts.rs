@@ -38,6 +38,15 @@ fn clean(value: &str) -> String {
     value.chars().filter(|c| !c.is_control() && !matches!(*c as u32,0x202a..=0x202e|0x2066..=0x2069))
         .take(320).collect()
 }
+pub(crate) fn reason28(head:&[MailHeader<'_>],sender:&str)->&'static str {
+ if REQUEST_FIELDS.iter().map(|k|head.get_all_values(k).len()).sum::<usize>()>1{return "Mehrere Anfragen in derselben Mail."}
+ if REQUEST_FIELDS[1..].iter().any(|k|head.get_first_value(k).is_some()){return "Älteres Anfrageformat. Sioni antwortet darauf nicht."}
+ let Some(addr)=one(head,REQUEST_FIELDS[0]).and_then(|v|mailbox(&v)) else{return "Keine eindeutige Antwortadresse."};
+ if !addr.eq_ignore_ascii_case(sender)||!one(head,"From").and_then(|v|mailbox(&v)).is_some_and(|from|addr.eq_ignore_ascii_case(&from)){return "Die Antwort soll an eine andere Adresse gehen."}
+ if !one(head,"Message-ID").is_some_and(|v|message_id(&v)){return "Die Kennung der Nachricht fehlt oder ist ungültig."}
+ if head.get_first_value("Auto-Submitted").is_some_and(|v|!v.eq_ignore_ascii_case("no")) || head.get_all_values("Disposition-Notification-Options").iter().any(|v|v.to_ascii_lowercase().contains("required")){return "Automatische Nachricht oder nicht unterstützte Pflichtoption."}
+ ""
+}
 pub(crate) fn notice(head: &[MailHeader<'_>], sender: &str) -> Option<Value> {
     let mut fields = Vec::new();
     for h in head {
@@ -50,7 +59,7 @@ pub(crate) fn notice(head: &[MailHeader<'_>], sender: &str) -> Option<Value> {
         }
     }
     if fields.is_empty(){return None}
-    Some(json!({"sender":clean(sender),"fields":fields}))
+    Some(json!({"sender":clean(sender),"fields":fields,"blocked":reason28(head,sender)}))
 }
 pub(crate) fn arrival(h:&Value)->Option<Value>{
     let info=h.get("receipt_notice")?.as_object()?;
@@ -195,7 +204,10 @@ pub(crate) fn annotate(db: &Connection, m: &mut Value, head: &[MailHeader<'_>]) 
     {
         let decided:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM mdn_decisions WHERE account=? AND original=? AND target=?)",
             params![aid,s(m,"message_id"),target],|r|r.get(0))?;
-        if decided { m["receipt_notice"]=Value::Null; }
+        if decided {
+            m["receipt_notice"]=Value::Null;
+            m["decision28"]=store::rows(db,"SELECT d.action,d.stamp,d.target,t.state FROM decisions28 d LEFT JOIN scheduled_mail t ON t.message_id=d.outgoing WHERE d.account=? AND d.original=? AND d.target=?",params![aid,s(m,"message_id"),target])?.into_iter().next().unwrap_or(json!({"action":"Früher entschieden · Ergebnis unbekannt","target":target}));
+        }
         if !decided {
             m["receipt_request"] = json!({"from":own,"to":target,"original":s(m,"message_id")});
         }
@@ -257,6 +269,7 @@ pub(crate) fn command(store: &Store, db: &Connection, cmd: &str, args: &Value) -
     let target = s(r, "to");
     let mid = s(r, "original");
     let record = |tx: &Connection, outgoing: Option<i64>| -> Result<()> {
+        tx.execute("INSERT INTO decisions28 VALUES(?,?,?,?,unixepoch(),?)",params![aid,mid,target,if outgoing.is_some(){"Beauftragt"}else{"Abgelehnt"},outgoing])?;
         ensure!(tx.execute("INSERT OR IGNORE INTO mdn_decisions(account,original,target,outgoing)
         SELECT ?1,?2,?3,?4 WHERE EXISTS (
             SELECT 1 FROM messages m JOIN accounts a ON m.account_id=a.id JOIN folders f ON f.id=m.folder_id

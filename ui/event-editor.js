@@ -341,10 +341,11 @@ const EventEditor = (() => {
       if (timedUtc() && start.value && Number.isFinite(startInstant)) start.value = localMinute(startInstant);
     });
     end.addEventListener("input",keepDuration);
-    end.addEventListener("change",acceptEnd);
+    // Chromium fires change for every digit. Never replace a partial end time.
+    end.addEventListener("change",keepDuration);
     end.addEventListener("blur",() => {
-      acceptEnd();
-      if (timedUtc() && end.value && Number.isFinite(endInstant)) end.value = localMinute(endInstant);
+      keepDuration();
+      if (timedUtc() && end.value && end.validity.valid && Number.isFinite(endInstant)) end.value = localMinute(endInstant);
     });
     all.addEventListener("change",() => {
       const a = start.value, b = end.value;
@@ -368,7 +369,7 @@ const EventEditor = (() => {
     });
     const collectBuffers=TimeBuffers.editor(body,item,span,start,end,all);
     return data => {
-      acceptEnd();
+      if (!keepDuration()) throw Error(tr("Bitte Beginn und Ende prüfen."));
       collectBuffers(data);
       if (category) data.category = category.value;
       // Preserve imported CLASS:CONFIDENTIAL and don't override a newer server

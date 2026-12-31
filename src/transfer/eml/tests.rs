@@ -178,3 +178,18 @@ fn missing_corrupt_and_blocked_mail_never_replaces_existing_file() -> Result<()>
     refused("Die vollständige E-Mail konnte nicht geladen werden")?;
     Ok(())
 }
+
+#[test]
+fn edited_copy28_preserves_original_and_flags()->Result<()>{
+ let d=tempdir()?;let (p,db,id)=example(d.path())?;
+ let mut args=json!({"id":id});let info=super::copy28(&p,&db,&args,&READY)?;
+ let path=d.path().join("Kopie.eml");
+ args["path"]=json!(path);args["digest"]=info["digest"].clone();args["omit"]=json!([1]);
+ super::copy28(&p,&db,&args,&READY)?;
+ let v=fs::read_to_string(&path)?;
+ assert!(!v.contains("probe.bin")&&!v.contains("AP8QgA0K")&&v.contains("Bitte prüfen"));
+ assert!(super::copy28(&p,&db,&args,&READY).is_err());
+ assert_eq!(db.query_row("SELECT unread FROM messages WHERE id=?",[id],|r|r.get::<_,i64>(0))?,1);
+ assert_eq!(fs::read(p.root.join(format!("raw/{}.eml",mime::digest(WIRE.as_bytes()))))?,WIRE.as_bytes());
+ Ok(())
+}

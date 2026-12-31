@@ -211,6 +211,7 @@ const Planner = (() => {
     if(place)list.append(element("p","agenda-workplace",tr("Arbeitsort")+" · "+place));
     for (const row of rows) {
       const event=eventButton(row,day,"agenda-event");
+      if(!row.shared)event.title+=" · "+tr("Termin bearbeiten");
       if(row.shared || row.sourceId || !CalendarBooks.local().length){list.append(event);continue;}
       const group=element("div","agenda-event-actions");
       const move=ib(tr("„{title}“ verschieben",{title:row.title}),"folder_move",()=>CalendarBooks.moveEvent(row));
@@ -249,6 +250,10 @@ const Planner = (() => {
         clearTimeout(pending);
         if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||AppLock.locked||!cell.isConnected||
            e.target.closest(".month-event,.more-events")||source?.readOnly)return;
+        if(rows.length===1){
+          const row=rows[0];
+          return row.shared?CalendarShare.read(row,d):CalendarActions.edit(row);
+        }
         return Forms.item("events",0,{start:key,...CalendarBooks.target(source)});
       }));
       cell.dataset.date = key;TaskBlocks.dropDay(cell,key);

@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p.add_script_tag(content="""const state={root:'A',prefs:{},busy:false},AppLock={locked:false},MailFocus={offline:()=>offline},DesktopOptions={requestClose:()=>steps.push('quit')},tr=x=>x,notify=x=>{},status=()=>{};
  let offline=false,steps=[],reply,fail='',delays=[];
  function call(cmd,args){steps.push(cmd);if(fail===cmd){fail='';throw Error('offline')}if(cmd==='appUpdateDownload'){if(!args.automatic||args.key!=='K')throw Error('key');reply.downloaded=true}if(cmd==='appUpdateInstall'&&(!args.automatic||args.key!=='K'))throw Error('wrong key');return {...reply}}
- """+(Path(__file__).resolve().parents[1]/'ui/app-updates.js').read_text()+"""
+ """+(Path(__file__).resolve().parents[1]/'ui/comfort28.js').read_text()+(Path(__file__).resolve().parents[1]/'ui/app-updates.js').read_text()+"""
  AppUpdates.retry=(root,cb,delay)=>delays.push(cb);
  async function init(v={},opt={}){
  steps=[];state.root='A';delays=[];offline=!!opt.offline;AppLock.locked=!!opt.locked;state.busy=!!opt.busy;state.prefs.demo_mode=!!opt.demo;

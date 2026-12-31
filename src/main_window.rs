@@ -48,6 +48,7 @@ impl Session {
             .then(||json!({"page":page,"tab":v["tab"].as_str().filter(|s|s.len()<80)}))
     }
     pub fn save(&self, root: &Path) -> anyhow::Result<()> {
+        if crate::comfort28::diagnostic(){return Ok(())}
         profile::write_json(&root.join("window-session.json"), &json!(self))
     }
 }

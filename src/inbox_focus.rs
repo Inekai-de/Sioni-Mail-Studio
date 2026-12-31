@@ -82,7 +82,7 @@ pub fn set(db:&Connection,a:&Value) -> Result<Value> {
 
 const OFFLINE:&str="Du arbeitest offline. Wechsle für diese Aktion wieder in den Onlinemodus.";
 pub fn offline(db:&Connection)->Result<bool>{
-    Ok(on(&store::setting(db,"work_offline",json!(false))?))
+    Ok(crate::comfort28::diagnostic() || on(&store::setting(db,"work_offline",json!(false))?))
 }
 pub fn require_online(db:&Connection)->Result<()> {
     ensure!(!offline(db)?,OFFLINE);

@@ -85,7 +85,7 @@ const RichMail = (() => {
     }
     return {html:doc.innerHTML,inline_images:images};
   }
-  function install(editor,bar,snippet,signature,smileys,plain,{dirty=Forms.draftChanged,embedded=false,attachDrawing=null}={}) {
+  function install(editor,bar,snippet,signature,smileys,plain,{dirty=Forms.draftChanged,embedded=false,attachDrawing=null,attachCard=null}={}) {
     if (!embedded && editor.id === "c-edit") LinkCards.install(editor);
     WritingAssist.install(editor, embedded ? null : document.getElementById("c-subject"));
     let remembered=null,painter=null,tab="text";
@@ -290,7 +290,8 @@ const RichMail = (() => {
     const blocks=group(insert,I18n.translate("Textbausteine und Signatur"));
     blocks.append(snippet);
     tool(blocks,I18n.translate("Signatur"),"edit",()=>ComposeTools.signatureMenu(editor,signature(),false,exec,dirty),true);
-    tool(blocks,tr("Visitenkarte"),"contacts",()=>ComposeTools.businessCard(exec),true);
+    tool(blocks,tr("Visitenkarte"),"contacts",()=>ComposeTools.businessCard(exec,attachCard),true);
+    if(!embedded&&attachCard)tool(blocks,"Freie Zeiten einfügen","calendar",()=>Availability.open(Planner.selectedToday(),null,text=>exec("insertText",text)),true);
     ComposeTools.imageControls(editor,media,tool,dirty);
     function fontControls(style) {
       const name=style.fontFamily.split(",")[0].replace(/["']/g,"").trim().toLowerCase();

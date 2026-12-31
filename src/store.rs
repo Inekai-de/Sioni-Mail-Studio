@@ -544,7 +544,7 @@ pub fn window_summary(db: &Connection, include_signatures:bool) -> Result<Value>
         "events":rows(db,"SELECT id,title,start FROM events WHERE id NOT IN (SELECT l.item FROM offline_calendar q JOIN dav_links l ON l.object=q.object AND l.kind='events' WHERE q.op='delete') AND substr(start,1,10)>=date('now','localtime') ORDER BY start LIMIT 6",[])?}),
     )
 }
-const MAIL_LIST_COLUMNS: &str = "m.id,m.account_id,m.folder_id,m.subject,m.sender,m.sender_name,(SELECT expires FROM expiration16 WHERE mid=m.id) AS expires16,(SELECT json_group_array(label) FROM labels14 WHERE mid=m.id) AS labels14,
+const MAIL_LIST_COLUMNS: &str = "m.id,m.account_id,m.folder_id,m.subject,(SELECT title FROM titles28 WHERE mid=m.id) AS title28,m.sender,m.sender_name,(SELECT expires FROM expiration16 WHERE mid=m.id) AS expires16,(SELECT json_group_array(label) FROM labels14 WHERE mid=m.id) AS labels14,
     m.sender_key AS sender_key139,m.recipient,m.date,unixepoch(m.date) AS date_epoch,m.size,m.preview,m.unread,m.opened_at,
     (m.favorite135 OR m.marked135) AS starred,m.favorite135,m.marked135,m.category,fl.id AS favorite_label,fl.name AS favorite_name,
     fl.color AS favorite_color,coalesce(nullif(trim(m.sender_name),''),m.sender) AS display_sender,
@@ -703,9 +703,10 @@ fn list_source(a: &Value) -> (String, Vec<Sql>, &'static str, bool) {
     if !q.is_empty() {
         let fts = search_tools::fts(q);
         add(
-            "m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)",
+            "(m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?) OR m.id IN (SELECT mid FROM titles28 WHERE instr(lower(title),lower(?))>0))",
             fts.into(),
         );
+        args.push(q.to_owned().into());
     }
     views139::conditions(a,&mut terms,&mut args);v14::filters(a,&mut terms,&mut args);
     if let Some(profile)=a.get("search_profile") {terms.push(search_profiles::clause(profile));}

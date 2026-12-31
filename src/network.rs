@@ -1190,6 +1190,7 @@ pub(crate) fn imap_inventory<S: Read + Write>(
                         let mid = tx.last_insert_rowid();
                         if let Some(time)=f.internal_date(){tx.execute("INSERT OR REPLACE INTO received_times14(mid,stamp) VALUES(?,?)",params![mid,time.to_rfc3339()])?;}
                         mime::cache_complete_header(&tx, mid, header_bytes)?;
+                        crate::comfort28::index(&tx,mid,&h)?;
                         if k=="inbox" && previous_uid.is_some_and(|last|uid>last) {
                             if let Some(info)=crate::mail_receipts::arrival(&h){requests.push(info);}
                         }

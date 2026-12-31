@@ -694,6 +694,7 @@ fn store_content(store: &Store, db: &Connection, raw: &[u8], folder: i64, aid: O
         for (name,v) in &file_notices { crate::attachment_guard::record(&tx,id,name,*v)?; }
         crate::protection::body(&tx, id, h, content_flags, raw.len(), skip_web)?;
         crate::conversations::index(&tx, id, aid.unwrap_or(0), h, true)?;
+        crate::comfort28::index(&tx,id,&h)?;
         crate::mail_receipts::index(&tx,id,&parsed,s(h,"sender"))?;
         if let Some(options) = archive {
             crate::import_sync::remember(&tx,id,options.publish)?;

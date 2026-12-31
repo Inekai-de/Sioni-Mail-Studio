@@ -176,7 +176,7 @@ fn spawn_worker(
                     },
                 )
             };
-            let changed = result.is_ok() && cmd!="preview14" && (cmd!="mail14"||matches!(s(&args,"op"),"tag"|"undo"|"clean")) && (cmd!="mailPolicy" || s(&args,"op")=="save") && (cmd != "contactListTools" || s(&args,"op")=="apply") && !cmd.starts_with("appUpdate") && !crate::app_lock::is_command(&cmd)
+            let changed = result.is_ok() && (cmd!="comfort28"||matches!(s(&args,"op"),"title"|"shift")) && cmd!="preview14" && (cmd!="mail14"||matches!(s(&args,"op"),"tag"|"undo"|"clean")) && (cmd!="mailPolicy" || s(&args,"op")=="save") && (cmd != "contactListTools" || s(&args,"op")=="apply") && !cmd.starts_with("appUpdate") && !crate::app_lock::is_command(&cmd)
                 && (cmd != "reactions" || s(&args,"op")=="queue")
                 && (cmd != "restoreTrash" || result.as_ref().is_ok_and(|v| v["ids"].as_array().is_some_and(|ids| !ids.is_empty())))
                 && (cmd != "forwardMessages" || result.as_ref().is_ok_and(|value| value["draft"].is_i64()))
@@ -382,6 +382,7 @@ fn resource(path: &str) -> Option<(&'static str, &'static [u8])> {
         "/carddav-share.js" => ("text/javascript; charset=utf-8",include_bytes!("../ui/carddav-share.js")),
         "/organize.js" => ("text/javascript; charset=utf-8",include_bytes!("../ui/organize.js")),
         "/compose-tools.js" => ("text/javascript; charset=utf-8",include_bytes!("../ui/compose-tools.js")),
+        "/comfort28.js" => ("text/javascript; charset=utf-8",include_bytes!("../ui/comfort28.js")),
         "/mail-receipts.js" => ("text/javascript; charset=utf-8",include_bytes!("../ui/mail-receipts.js")),
         "/app.js" => (
             "text/javascript; charset=utf-8",
@@ -694,7 +695,7 @@ pub fn run(store: Store, lock: ProfileLock) -> Result<()> {
     let mut theme = crate::store::ui_theme(&store.db()?)?;
     let mut language = crate::language::Language::saved(&store.db()?)?;
     let mut options=DesktopOptions::load(&store.db()?);
-    let mut session=main_window::Session::read(&store.root);
+    let mut session=if crate::comfort28::diagnostic(){main_window::Session::default()}else{main_window::Session::read(&store.root)};
     let mut before_prompt:Option<main_window::Placement>=None;
     let arrival_proxy=proxy.clone();
     let arrival_access=store.access.clone();

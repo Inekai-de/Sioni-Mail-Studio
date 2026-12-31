@@ -269,7 +269,7 @@ const ComposeTools = (() => {
     if(list.length===1)return insert(list[0]);
     menu(tr("Signatur"),list.map(v=>[v.name,"edit",()=>insert(v)]));
   }
-  async function businessCard(exec){
+  async function businessCard(exec,attachCard){
     const contacts=await call("organizer",{table:"contacts",summary:true});
     if(!contacts.length){notify(tr("Lege deinen ersten Kontakt über „Neuer Kontakt“ an."));return;}
     const box=tag("div"),search=field(box,"Kontakte durchsuchen …",tag("input"));
@@ -282,7 +282,10 @@ const ComposeTools = (() => {
       const l=tag("label","check");l.append(check,document.createTextNode(" "+tr(label)));flags.append(l);
       check.onchange=wrap(draw);return [k,check];
     });
-    let generation=0,ready="";
+    const type=tag("select");
+    for(const text of ["Sichtbare Visitenkarte","VCF-Anhang","Karte und VCF-Anhang"])type.add(new Option(text));
+    if(attachCard)field(box,"Einfügen als",type);
+    let generation=0,ready="",card28="";
     async function draw(){
       const gen=++generation,c=contacts.find(v=>String(v.id)===who.value);
       ready="";preview.replaceChildren();
@@ -307,6 +310,16 @@ const ComposeTools = (() => {
           const mail=tag("a","",item[k]);mail.href="mailto:"+item[k];mail.style.color=accent.value;cell.append(mail);
         }else cell.append(document.createTextNode(item[k]));
       }
+      const value=v=>String(v||"").replaceAll("\\","\\\\").replace(/[\r\n]+/g," ").replace(/[,;]/g,x=>"\\"+x);
+      const name=value(item.name||"Kontakt");
+      const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+name,"N:"+name+";;;;"];
+      const keys={company:"ORG",job_title:"TITLE",work_email:"EMAIL",work_phone:"TEL;TYPE=WORK",mobile:"TEL;TYPE=CELL",phone:"TEL;TYPE=HOME"};
+      for(const [k,c] of checks)if(c.checked&&keys[k]&&item[k])lines.push(keys[k]+":"+value(item[k]));
+      const picture=card.querySelector("img")?.src.match(/^data:image\/(png|jpeg|gif|webp);base64,(.+)$/i);
+      if(photo.checked&&picture)lines.push("PHOTO;ENCODING=b;TYPE="+picture[1].toUpperCase()+":"+picture[2]);
+      lines.push("END:VCARD");
+      const enc=new TextEncoder();
+      card28=lines.map(line=>{let out="",bytes=0;for(const ch of line){const len=enc.encode(ch).length;if(bytes+len>75){out+="\r\n ";bytes=1}out+=ch;bytes+=len}return out}).join("\r\n")+"\r\n";
       ready=clean(card.outerHTML);preview.innerHTML=ready;
     }
     function list(){
@@ -319,7 +332,11 @@ const ComposeTools = (() => {
     preview.onclick=e=>e.preventDefault();
     modal(tr("Visitenkarte einfügen"),box,()=>{
       if(!ready)throw Error(tr("Bitte einen Kontakt wählen."));
-      formDone();exec("insertHTML",ready+"<div><br></div>");
+      if(type.selectedIndex>0){
+        if(card28.length>2000000)throw Error("Bitte ein kleineres Foto verwenden.");
+        attachCard({vcard28:card28,filename:"Kontakt.vcf",size:new TextEncoder().encode(card28).length})
+      }
+      formDone();if(type.selectedIndex!==1)exec("insertHTML",ready+"<div><br></div>");
     },tr("Einfügen"));
     await list();
   }

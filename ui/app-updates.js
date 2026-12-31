@@ -30,30 +30,34 @@ const AppUpdates = {
     const valid=()=>this.ready(root);
     try{
       this.busy=true;
+      if(cmd==="appUpdateCheck")Comfort28.trace("GitHub-Prüfung gestartet");
       let next=await call(cmd,args);
+      if(cmd==="appUpdateCheck")Comfort28.trace(next.error?"Prüfung fehlgeschlagen":next.skipped?"Version übersprungen":next.release?"Update verfügbar":"Aktuell");
       const startup=pending?.automatic ?? (cmd==="appUpdateCheck"&&args?.automatic===true);
       if(root!==state.root||next.error||next.skipped||!next.release||next.test||
          (startup&&!next.auto)||(pending&&next.key!==pending.key))return next;
       if(cmd==="appUpdateCheck"&&next.download25&&!next.downloaded&&valid()){
+        Comfort28.trace("Automatischer Download gestartet");
         next=await call("appUpdateDownload",{automatic:true,key:next.key});
+        Comfort28.trace(next.downloaded?"Paket geprüft":"Download nicht abgeschlossen");
       }
       if(next.downloaded&&next.install25&&!next.error&&!next.test&&!next.skipped&&
          (pending||cmd==="appUpdateCheck"||cmd==="appUpdateDownload")&&root===state.root){
         const defer=()=>this.retry(root,()=>this.resume(root,next.key,startup));
         if(!valid()||state.busy||document.querySelector("dialog[open],.compose-editor:focus")){
           next.deferred="Sioni wartet, bis die laufende Arbeit beendet ist.";
-          defer();
+          Comfort28.trace("Installation wartet auf Dialog oder laufende Arbeit");defer();
         }else{
           try{
             await call("appUpdateInstall",{automatic:true,key:next.key});
           }catch(e){
-            next.deferred=e.message;
+            next.deferred=e.message;Comfort28.trace(/Entwürfe/.test(e.message)?"Wartet auf offene Entwürfe":/Versand/.test(e.message)?"Wartet auf Versand":"Installation zurückgestellt");
             if(/Schließe offene Entwürfe|Ein Versand läuft|UPDATE_BUSY/.test(e.message))defer();
             if(!pending)notify("Installation zurückgestellt · "+e.message);
             return next;
           }
           clearTimeout(this.timer);
-          next.installing=true;
+          Comfort28.trace("An Installer übergeben");next.installing=true;
           await DesktopOptions.requestClose({close_mode:"quit",explicit:true});
         }
       }
@@ -67,17 +71,19 @@ const AppUpdates = {
   async startup(profile=state.root,attempt=0) {
     if(profile!==state.root||state.prefs.demo_mode||this.checked)return;
     const retry=()=>this.retry(profile,()=>this.startup(profile,attempt));
-    if(this.busy||!this.ready(profile))return retry();
+    if(this.busy||!this.ready(profile)){if(!this.wait28){this.wait28=true;Comfort28.trace(AppLock.locked?"Gesperrt":"Wartet auf Verbindung oder laufende Prüfung")}return retry()}
+    this.wait28=false;
     this.checked=true;
     try {
       const current=await call("appUpdateStatus",{});
-      if(!current.auto||profile!==state.root)return;
+      if(!current.auto||profile!==state.root){if(profile===state.root)Comfort28.trace("Startprüfung ausgeschaltet");return}
       if(this.busy||!this.ready(profile)){this.checked=false;return retry()}
       const next=await this.process("appUpdateCheck",{automatic:true});
       if(profile===state.root && !AppLock.locked && next.popup && next.release && !next.skipped && !next.error && !next.installing)
         notify((next.downloaded?"Update bereit":tr("Update verfügbar"))+" · "+next.release.version+" · "+tr("Einstellungen")+" → "+tr("Updates"));
     } catch(e) {
       if(profile!==state.root)return;
+      Comfort28.trace("Startprüfung fehlgeschlagen");
       if(attempt<2 && !/pausiert|abgebrochen/i.test(e.message)){
         this.checked=false;
         this.retry(profile,()=>this.startup(profile,attempt+1),[30000,120000][attempt]);
@@ -108,6 +114,7 @@ const AppUpdates = {
     }
     function render(data){
       controls.replaceChildren();actions.replaceChildren();
+      actions.append(button("Updateverlauf","history",Comfort28.history));
       const last=data.last ? t("Zuletzt geprüft")+" · "+new Date(data.last).toLocaleString(I18n.locale) : t("Noch nicht geprüft");
       status.textContent=data.error ? data.errorDetail || t("Die Prüfung ist fehlgeschlagen.") : last;
       actions.append(button(t("Jetzt prüfen"),"refresh",()=>run("appUpdateCheck")));

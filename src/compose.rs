@@ -177,6 +177,11 @@ pub(crate) fn build_with_messages(
     for f in form["files"].as_array().into_iter().flatten() {
         // Plain text drawings enter the normal attachment lifecycle on the
         // first draft save. No persistent temporary files are created.
+        if let Some(card)=f["vcard28"].as_str(){
+            ensure!(card.len()<=2_000_000&&card.starts_with("BEGIN:VCARD\r\nVERSION:3.0\r\n")&&card.ends_with("END:VCARD\r\n")&&card.split("\r\n").all(|line|line.is_empty()||line.starts_with(' ')||matches!(line.split(':').next(),Some("BEGIN"|"VERSION"|"FN"|"N"|"ORG"|"TITLE"|"EMAIL"|"TEL;TYPE=WORK"|"TEL;TYPE=CELL"|"TEL;TYPE=HOME"|"PHOTO;ENCODING=b;TYPE=JPEG"|"PHOTO;ENCODING=b;TYPE=PNG"|"PHOTO;ENCODING=b;TYPE=GIF"|"PHOTO;ENCODING=b;TYPE=WEBP"|"END"))),"Visitenkarte prüfen.");
+            parts=parts.singlepart(file_part("Kontakt.vcf".into(),card.as_bytes().to_vec(),ContentType::parse("text/vcard")?)?);
+            continue;
+        }
         if let Some(encoded) = f.get("ink_png").and_then(Value::as_str) {
             let bytes=STANDARD.decode(encoded).context("Ungültige Bilddaten.")?;
             let name=mime::clean_name(s(f,"filename"));

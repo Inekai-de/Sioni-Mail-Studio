@@ -3875,6 +3875,7 @@ const Forms = (() => {
       $("#c-state").textContent =
         I18n.translate("Nachricht wird für den Versand vorbereitet …");
       try {
+        await Availability.recheck28();
         if (ReplyCheck.review(data,reviewedReply,stamp=>startSend(due,true,senderConfirmed,reviewedRecipients,stamp))) {
           composeStatus(tr("Antwort prüfen"));
           return false;
@@ -4081,7 +4082,9 @@ const Forms = (() => {
       button.onclick = wrap(() => RecipientPicker.book(button.dataset.recipientField));
     }
     const fmt = $("#format");
+    Availability.reset28();
     RichMail.install(editor,fmt,templateButton(editor,draftChanged),sig,Smileys,plain,{
+      attachCard(file){fileList.push(file);draftChanged();files()},
       attachDrawing(png) {
         const name=tr("Zeichnung");
         let index=1,filename=name+".png";

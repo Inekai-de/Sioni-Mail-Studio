@@ -205,7 +205,7 @@ const Comfort18=(()=>{
   if(!items.length)p.append(el("p","Keine passenden Absender."));
   for(const item of items.slice(0,50)){
    const row=box();row.append(el("strong",item.sender+" · "+item.amount),el("small",(account(item.owner)||"Lokal")+" · "+item.last));
-   row.append(btn("Lokal zuordnen",()=>MailFocus.classification(item)),btn("Abmeldung prüfen",async()=>{
+   row.append(btn("Abmeldung beobachten …",()=>Comfort28.news(item)),btn("Lokal zuordnen",()=>MailFocus.classification(item)),btn("Abmeldung prüfen",async()=>{
     if(!await api("newsSafe25",{id:item.id}))return notify("Nicht sicher geprüft. Nur lokale Zuordnung verfügbar.");
     const headers=await call("originalHeaders",{id:item.id});
     const match=String(headers).replace(/\r?\n[ \t]+/g," ").match(/^List-Unsubscribe:.*?<((?:https:)[^>\s]+)>/im);
@@ -234,7 +234,7 @@ const Comfort18=(()=>{
   p.append(el("strong","Bearbeiten und organisieren"));Work19.extras(p);p.append(el("strong","Dienste und Datenschutz"),btn("OneDrive-Freigaben",links),btn("Fastmail · Maskierte Adressen",masked),btn("Outlook-Regeldatei prüfen",rwz),btn("Datenschutz und Verschlüsselung",Work19.protection));
   const images=["conversation","user","search","briefcase","mail","settings","history","settings","drafts","clock","layout","calendar","archive","drive","shield","rules","lock"];
   p.querySelectorAll("button").forEach((b,i)=>b.insertAdjacentHTML("afterbegin",icon(images[i])));
-  p.append(btn("Newsletter verwalten",()=>newsletters25()));modal("Postfachkomfort",p)
+  p.append(btn("Lesebestätigungen",Comfort28.notices),btn("Hinweise für Unterhaltungen",()=>Comfort28.alerts()),btn("Geplanter Versand",Comfort28.plans),btn("Newsletter verwalten",()=>newsletters25()));modal("Postfachkomfort",p)
  }
  function folderKey(){return key("folder:"+state.account+":"+state.kind+":"+state.folder+":"+Number(!!state.localScope))}
  function remember24(){
@@ -246,5 +246,5 @@ const Comfort18=(()=>{
   if(tab||label||state.tab==="spam"||localStorage.getItem(key("pin"))!=="1")return {};
   return {tab:["starred","unread"].includes(state.tab)?state.tab:"",filters:Object.fromEntries(["attachments","unread","starred"].filter(k=>state.filters[k]).map(k=>[k,true]))}
  }
- return {remember24,menu,share,branches,keep,hidden:()=>active||localStorage.getItem(key("branches"))==="1"}
+ return {scope28:()=>localStorage.getItem(key("byFolder"))==="1"?"Je Ordner":localStorage.getItem(key("pin"))==="1"?"Überall":"Einmalig",remember24,menu,share,branches,keep,hidden:()=>active||localStorage.getItem(key("branches"))==="1"}
 })();

@@ -52,6 +52,7 @@ pub fn run(
     if crate::app_lock::is_command(cmd) {return crate::app_lock::run(store,cmd,a);}
     ensure!(!store.access.status().locked, "Die App ist gesperrt.");
     crate::inbox_focus::guard(store,cmd,a)?;
+    if crate::comfort28::diagnostic() && cmd.starts_with("appUpdate") && cmd!="appUpdateStatus"{bail!("Diagnosestart · Updates pausiert.")}
     if cmd.starts_with("appUpdate") { return crate::app_updates::command(store,cmd,a,progress); }
     if cmd == "licenseText" {
         let text = match s(a, "section") {
@@ -358,6 +359,8 @@ pub fn run(
         "message" => mime::details(store, &db, id)?,
         "followupDay" => crate::workflows::day(&db, n(a, "account"))?.into(),
         "mailMarks" => crate::workflows::status(&db, id)?,
+        "comfort28"=>crate::comfort28::run(&db,a)?,
+        "eml28"=>transfer::eml::copy28(store,&db,a,c)?,
         "quickSteps" => crate::workflows::steps(&db)?.into(),
         "saveQuickStep" => crate::workflows::save_step(&db, &a["data"])?.into(),
         "deleteQuickStep" => {

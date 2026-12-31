@@ -127,3 +127,53 @@ pub(crate) fn save(
 
 #[cfg(test)]
 mod tests;
+
+// Export an independent, edited copy. Reuse the normal verified export to
+// stage the source, then verify the reduced copy separately before publishing.
+pub(crate) fn copy28(store:&Store,db:&Connection,a:&serde_json::Value,stop:&AtomicBool)->Result<serde_json::Value>{
+ use crate::store::{s,n};
+ use serde_json::json;
+ let id=n(a,"id");
+ let (state,raw)=source(db,id)?;
+ ensure!(state=="full","Bitte zuerst die vollständige Mail laden.");
+ let original=switch_file::hash(&raw).context(NO_ORIGINAL)?;
+ ensure!(!db.query_row("SELECT EXISTS(SELECT 1 FROM blocked_mail_files WHERE digest=?)",[original],|r|r.get::<_,bool>(0))?,"Datei gesperrt.");
+ let mut bytes=Vec::new();
+ File::open(store.local_file(&raw,"raw")?)?.take(mime::MAX_MAIL as u64+1).read_to_end(&mut bytes)?;
+ ensure!(bytes.len()<=mime::MAX_MAIL&&backup::digest_stream(&bytes[..],io::sink(),stop)?==original,NO_ORIGINAL);
+ let parsed=mailparse::parse_mail(&bytes)?;
+ ensure!(parsed.ctype.mimetype=="multipart/mixed"&&!parsed.parts().any(|p|matches!(p.ctype.mimetype.as_str(),"multipart/encrypted"|"multipart/signed"|"application/pkcs7-mime"|"application/x-pkcs7-mime"|"application/pgp-encrypted"|"application/pgp-signature"|"application/pkcs7-signature"))&&!bytes.windows(14).any(|w|w==b"-----BEGIN PGP"),"Nur ungeschützte Mails mit getrennten Anlagen sind geeignet.");
+ let mut names=vec![];let mut spans=vec![];
+ for (i,p) in parsed.subparts.iter().enumerate(){
+ let d=p.get_content_disposition();
+ if d.disposition==mailparse::DispositionType::Inline{continue}
+ if let Some(name)=d.params.get("filename").or_else(||p.ctype.params.get("name")){
+ names.push(json!({"index":i,"name":name}));
+ let start=p.raw_bytes.as_ptr() as usize-bytes.as_ptr() as usize;
+ spans.push((i,start,start+p.raw_bytes.len()));
+ }}
+ ensure!(!names.is_empty(),"Keine separat entfernbaren Anlagen.");
+ if s(a,"path").is_empty(){return Ok(json!({"files":names,"digest":original}))}
+ ensure!(s(a,"digest")==original,"Die Nachricht hat sich geändert.");
+ let omit=a["omit"].as_array().context("Auswahl fehlt")?;
+ let mut data=b"X-Sioni-Edited-Copy: attachments removed\r\n".to_vec();
+ let mut pos=0;let mut removed=0;
+ for (i,start,end) in spans{
+ if omit.contains(&json!(i)){
+ ensure!(pos<=start&&end<=bytes.len(),NO_ORIGINAL);
+ data.extend_from_slice(&bytes[pos..start]);
+ data.extend_from_slice(b"Content-Type: text/plain; charset=us-ascii\r\n\r\n[Anlage aus dieser Kopie entfernt]\r\n");
+ pos=end;removed+=1;
+ }}
+ ensure!(removed>0&&removed==omit.len(),"Bitte Anlagen auswählen.");
+ data.extend_from_slice(&bytes[pos..]);
+ ensure!(mailparse::parse_mail(&data)?.subparts.len()==parsed.subparts.len(),NO_ORIGINAL);
+ let path=Path::new(s(a,"path"));validate_name(path)?;
+ let parent=path.parent().context(BAD_TARGET)?.canonicalize()?;
+ ensure!(!parent.starts_with(store.root.join("raw"))&&!parent.starts_with(store.root.join("attachments")),BAD_TARGET);
+ let name=path.file_name().and_then(|v|v.to_str()).context(BAD_TARGET)?;
+ let staged=security_providers::stage_attachment(&parent,name,&data[..]).context(WRITE_ERROR)?;
+ ensure!(backup::digest_stream(File::open(&staged)?,io::sink(),stop)?==backup::digest_stream(&data[..],io::sink(),stop)?&&!store.access.status().locked&&source(db,id)?==(state,raw),NO_ORIGINAL);
+ staged.persist_noclobber(parent.join(name)).map_err(|e|e.error).context("Bitte neuen Dateinamen wählen.")?;
+ Ok(json!(true))
+}

@@ -206,6 +206,11 @@ const MailReceipts = (() => {
     function next(){
       timer=null;
       if(AppLock.locked){notices.length=0;return}
+      if(notices.length>=3){
+        const count=notices.filter(x=>x.root===state.root).length;notices.length=0;
+        if(count){notify(count+" Leseanfragen · nichts gesendet");$("#toast").append(button("Alle prüfen","",Comfort28.notices))}
+        return
+      }
       const item=notices.shift();
       if(item?.root===state.root)notify("Lesebestätigung angefordert · "+item.sender+" · "+item.subject+" · "+item.fields.join(" · ")+" · Nichts gesendet");
       if(notices.length)timer=setTimeout(next,5600);
@@ -214,6 +219,7 @@ const MailReceipts = (() => {
   }
   function reader(meta,m,valid){
     Studio16.reply(meta,m);
+    Comfort28.decision(meta,m);
     const status=m.receipt_status;
     if(status){
       const reports=status.reports;
@@ -236,7 +242,7 @@ const MailReceipts = (() => {
         const info=document.createElement("div");
         info.className="attachments";
         info.style.overflowWrap="anywhere";
-        info.textContent="Lesebestätigung angefordert · Absender "+m.receipt_notice.sender+" · "+m.receipt_notice.fields.join(" · ")+" · Keine Bestätigung gesendet. Versand gesperrt.";
+        info.textContent="Lesebestätigung angefordert · Absender "+m.receipt_notice.sender+" · "+m.receipt_notice.fields.join(" · ")+" · Keine Bestätigung gesendet. Versand gesperrt. "+(m.receipt_notice.blocked||(!request?"Postfach, Nachricht oder Identität nicht bestätigt.":"Schutzprüfung oder Entschlüsselung erforderlich."));
         meta.append(info);
       }
       return;

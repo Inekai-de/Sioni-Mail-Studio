@@ -934,6 +934,16 @@ function mail() {
     b.setAttribute("aria-pressed", String(state.tab === key));
     $(".tabs").append(b);
   }
+  if(state.tab!=="spam"){
+    $(".tabs").append(ib("Lesebestätigungen · alle Postfächer","mail",Comfort28.notices));
+    if(state.kind==="outbox")$(".tabs").append(button("Geplanter Versand","clock",Comfort28.plans));
+    if(state.tab||state.filters.attachments||state.filters.unread||state.filters.starred){
+      $(".tabs").append(button(Comfort18.scope28()+" ×","",()=>{
+        for(const k of ["attachments","unread","starred"])delete state.filters[k];
+        selectMailTab("")
+      }))
+    }
+  }
   const quick = ib(I18n.translate("Schnellschritte"), "quick", () =>
     Workflows.quickMenu([...state.checked]),
   );
@@ -1171,7 +1181,7 @@ function drawRows(appendOnly = false) {
     const cat=m.category || "";
     b.classList.toggle("categorized",!!cat);
     if(cat){b.style.setProperty("--mail-category",categoryColor(cat));b.title+=" · "+cat;} else b.style.removeProperty("--mail-category");
-    const subject=esc(m.subject || I18n.translate("(Ohne Betreff)"));
+    const subject=(m.title28?esc(m.title28)+" · ":"")+esc(m.subject || I18n.translate("(Ohne Betreff)"));
     b.classList.toggle("favorite-stripe", Boolean(m.starred) && state.prefs.favorite_row_stripe !== false);
     b.style.setProperty("--favorite-color", m.favorite_color || MailFavorites.gold);
     const colorSubject=m.starred && state.prefs.favorite_subject_color === true;
@@ -1648,6 +1658,8 @@ function messageMenu(m, ids) {
   );
   if (ids.length === 1) read.push([tr("Postfach und Lesestatus"), "info", () => showReadStatus(m)],
 
+    ["Lokaler Titel …","edit",()=>Comfort28.title(m)],
+    ["Hinweise für Unterhaltung …","bell",()=>Comfort28.alerts(m)],
     ["Textkopie ohne Anhänge speichern …","download",()=>call("studio16",{op:"export21",id:m.id,kind:"txt"})],
     ["In Nachrichtentab öffnen","mail",()=>Work19.reading([m.id])],
     ["Für später beiseitelegen","clock",()=>Work19.aside(m.id)],
@@ -1715,6 +1727,8 @@ function messageMenu(m, ids) {
 
   addGroup(tr("Details und Ausgabe"), [
     [tr("Anhänge der Auswahl speichern"), "download", () => AttachmentPreview.saveMessages(ids)],
+    ...(ids.length===1&&m.has_attachments?[["EML-Kopie ohne ausgewählte Anlagen …","download",()=>Comfort28.eml(m)]]:[]),
+    ...(ids.length>1?[["PDF-Anlagen gesammelt drucken …","print",()=>MailTools.bundle26(ids[0],"pdf",ids)]]:[]),
     [tr("Original-Kopfzeilen anzeigen"), "file", () => MailTools.headers(m.id)],
     ...(ids.length===1?[[tr("Unterhaltung drucken …"),"print",()=>MailTools.bundle26(m.id,"thread")],
       ...(m.has_attachments?[[tr("Mit PDF-Anlagen drucken …"),"print",()=>MailTools.bundle26(m.id,"pdf")]]:[])]:[]),
@@ -1867,13 +1881,17 @@ async function boot() {
   if (mode === "main") {
     shell();
     const restored = state.prefs.restore_notice;
-    const requestedPage = DesktopOptions.restore();
+    state.diagnostic28=await Comfort28.api("diag");
+    const requestedPage = state.diagnostic28?"mail":DesktopOptions.restore();
     await navigate(restored ? "mail" : requestedPage);
     if (restored) {
       state.info = tr("Sicherung eingespielt") + " · " + I18n.counted(restored.messages, "{count} Nachricht", "{count} Nachrichten");
       status();
       notify(state.info);
       await call("restoreNoticeSeen");
+    }
+    if(state.diagnostic28){
+      state.info="Diagnosestart · offline · automatischer Abruf, Versand und Updates pausiert";status();notify(state.info);return;
     }
     if (typeof Profiles !== "undefined" && !restored) Profiles.onLaunch();
     CalendarShare.start();

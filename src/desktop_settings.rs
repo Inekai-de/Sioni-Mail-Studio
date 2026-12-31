@@ -137,9 +137,11 @@ impl Arrival {
         if ids.is_empty() || Options::load(db).mail_paused_at(chrono::Local::now()) {
             return Ok(Self::default());
         }
+        let watch_only=store::setting(db,"watch_only28",Value::Bool(false))?==true;
         let mut query = db.prepare(&format!("SELECT m.id,coalesce(unixepoch(m.date),0),
             coalesce(nullif(m.sender_name,''),m.sender,''),m.subject,m.sender_key,m.folder_id,p.data,
             CASE WHEN json_extract(p.data,'$.mute') THEN EXISTS(SELECT 1 FROM reply_links l JOIN branches18 b ON b.owner=l.owner AND b.token=l.parent WHERE l.message_id=m.id AND l.owner=m.account_id) AND NOT EXISTS(SELECT 1 FROM direct21 d WHERE d.id=m.id) ELSE 0 END
+            ,(SELECT min(a.until_time) FROM alerts28 a JOIN thread_members t ON t.message_id=a.mid WHERE t.thread_id=(SELECT thread_id FROM thread_members WHERE message_id=m.id) AND (a.until_time=-1 OR a.until_time>unixepoch()))
             FROM mail_sender_keys m JOIN folders f ON f.id=m.folder_id LEFT JOIN prefs19 p ON p.owner=m.account_id
             WHERE m.id IN (SELECT value FROM json_each(?1)) AND m.unread=1
             AND NOT EXISTS(SELECT 1 FROM shared_accounts sa WHERE sa.account=m.account_id AND (sa.notify=0 OR sa.revoked=1))
@@ -148,7 +150,9 @@ impl Arrival {
         let mut arrival = Self::default();
         while let Some(row) = rows.next()? {
             let id = row.get(0)?;
-            if row.get::<_,bool>(7)? {continue;}
+            let alert=row.get::<_,Option<i64>>(8)?;
+            if alert.is_some_and(|v|v>0)||row.get::<_,bool>(7)? {continue;}
+            if alert!=Some(-1)&&watch_only{continue;}
             if let Some(raw)=row.get::<_,Option<String>>(6)? {
              use chrono::Datelike;
              let now=chrono::Local::now();

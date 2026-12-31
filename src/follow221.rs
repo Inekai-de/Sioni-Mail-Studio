@@ -10,6 +10,13 @@ pub(super) fn create(db:&Connection,a:&Value)->Result<Value>{
     verify_target(db,&row,&a["audience"])?;
     if store::on(&row["all_day"]){row["all_day"]=json!(1);}
     check_time(&row)?;
+    let timing=&a["timing28"];
+    if id>0 && !timing.is_null(){
+        ensure!(timing["all_day"].is_boolean() && timing["start"].is_string() && timing["end"].is_string(),CHANGED);
+        row["all_day"]=json!(if store::on(&timing["all_day"]){1}else{0});
+        for key in ["start","end","location"] {if timing[key].is_string(){row[key]=timing[key].clone();}}
+        check_time(&row)?;
+    }
     let dates=a["dates221"].as_array().context(CHANGED)?;
     ensure!(!dates.is_empty(),"Bitte mindestens einen weiteren Tag wählen.");
     let mut after=vec![];

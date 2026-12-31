@@ -11,7 +11,7 @@ pub fn tasks(db: &Connection) -> Result<Vec<Value>> {
     task_rows(db, 0)
 }
 pub(crate) fn task_rows(db: &Connection, id: i64) -> Result<Vec<Value>> {
-    let mut list=store::rows(db,"SELECT t.*,t.due AS due_original,coalesce((SELECT minutes FROM task_estimates WHERE task=t.id),0) AS estimate,coalesce(d.notes,'') AS notes,coalesce(d.steps,'[]') AS steps,
+    let mut list=store::rows(db,"SELECT t.*,coalesce((SELECT lane FROM board28 WHERE task=t.id),0) AS lane28,coalesce((SELECT shift FROM board28 WHERE task=t.id),0) AS shift28,t.due AS due_original,coalesce((SELECT minutes FROM task_estimates WHERE task=t.id),0) AS estimate,coalesce(d.notes,'') AS notes,coalesce(d.steps,'[]') AS steps,
         coalesce(d.repeat,'') AS repeat,coalesce(d.anchor,'') AS anchor,coalesce(d.remind_at,0) AS remind_at,
         coalesce(d.next_created,0) AS next_created,d.next_task,d.source_message,m.subject AS source_subject,
         m.sender AS source_sender,i.uid,i.raw AS ical_raw,i.metadata AS task_metadata,o.etag AS dav_etag,o.source AS dav_source,ds.name AS dav_name,
@@ -52,7 +52,7 @@ fn interval27(value:&str)->Option<(&str,i32,bool)>{
     (matches!(unit,"weeks"|"months") && (1..=99).contains(&count) && parts.next().is_none()).then_some((unit,count,done))
 }
 
-fn next_date(
+pub(crate) fn next_date(
     current: NaiveDate,
     anchor: NaiveDate,
     repeat: &str,
@@ -226,6 +226,7 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
         stored["due"] = old["due_original"].clone();
     }
     let task = organizer::save(&tx, "tasks", &stored)?;
+    if s(&old,"due")!=due||s(&old,"repeat")!=repeat{tx.execute("UPDATE board28 SET nominal='' WHERE task=?",[task])?;}
     if let Some(value) = v.get("estimate") {
         crate::task_blocks::estimate(&tx, task, value)?;
     }
@@ -242,7 +243,8 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
         schedule(&tx, "tasks", task, "task", reminder)?;
     }
     if on(&item["done"]) && !on(&old["done"]) && !on(&old["next_created"]) && !repeat.is_empty() {
-        let future = next_date(date(due)?, date(anchor)?, repeat, Local::now().date_naive())?;
+        let dir=if old["dav_source"].is_null(){n(&old,"shift28")}else{0};
+        let (nominal,future)=if dir!=0{crate::comfort28::upcoming(&tx,task,date(due)?,date(anchor)?,repeat,dir,1)?[0]}else{let d=next_date(date(due)?,date(anchor)?,repeat,Local::now().date_naive())?;(d,d)};
         let mut follow = item.clone();
         follow["id"] = 0.into();
         follow["done"] = false.into();
@@ -251,6 +253,7 @@ pub fn save_task(db: &Connection, v: &Value) -> Result<i64> {
             step["done"] = false.into();
         }
         let next = organizer::save(&tx, "tasks", &follow)?;
+        if dir!=0{tx.execute("INSERT INTO board28(task,shift,nominal) VALUES(?,?,?)",params![next,dir,nominal.to_string()])?;}
         let next_reminder = if reminder > 0 {
             let old_time = chrono::DateTime::from_timestamp(reminder, 0)
                 .context("Ungültige Erinnerungszeit.")?

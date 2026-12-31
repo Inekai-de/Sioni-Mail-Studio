@@ -57,7 +57,7 @@ const Availability = (() => {
       if (last && a<=last[1]) last[1]=Math.max(last[1],b);
       else busy.push([a,b]);
     }
-    return {sources:data.sources, version:data.version, lo,hi,busy};
+    return {sources:data.sources, version:data.version, lo,hi,busy,reserved};
   }
   async function combined(ids, first, after, live, token=null, start=+first, end=+after) {
     if(!live)return read(ids,first,after,token);
@@ -130,7 +130,19 @@ const Availability = (() => {
     },I18n.translate("Termin speichern und Einladung öffnen"));
     title.focus();
   }
-  async function open(initial, previous=null) {
+  let proposal=null;
+  async function recheck28(){
+    if(!proposal||proposal.root!==state.root)return;
+    const {ids,chosen}=proposal;
+    const first=new Date(Math.min(...chosen.keys()));first.setHours(0,0,0,0);
+    const last=plusDays(new Date(Math.max(...chosen.keys())),1);
+    const data=await read(ids,first,last);
+    if([...chosen].some(([t,e])=>t<Date.now()||t<data.lo||e>data.hi||overlap(data.busy,t,e))){
+      proposal=null;
+      throw Error("Ein vorgeschlagener Termin ist inzwischen belegt oder abgelaufen. Bitte die Zeiten vor dem erneuten Senden prüfen.")
+    }
+  }
+  async function open(initial, previous=null,insert=null) {
     await Promise.all([CalendarShare.load(),CalendarBooks.load()]);
     const panel=node("div","availability-planner");
     panel.innerHTML='<div class="availability-fields">'+
@@ -178,6 +190,15 @@ const Availability = (() => {
     }
     const status=node("p","availability-status"); status.setAttribute("role","status");
     const matches=node("div","availability-matches");
+    const limit=node("select"),cap=node("input"),capLabel=node("label","field","Tageslimit für Vorschläge");
+    for(const text of ["Kein Limit","Anzahl belegter Termine","Belegte Minuten"])limit.add(new Option(text));
+    cap.type="number";cap.min=1;cap.max=1440;cap.value=3;cap.ariaLabel="Tageslimit";cap.hidden=true;
+    limit.onchange=()=>{cap.hidden=!limit.selectedIndex;cap.value=limit.selectedIndex===2?180:3};
+    capLabel.append(limit,cap);panel.append(capLabel);
+    const chosen=new Map(),counter=node("small");
+    let chosenIds=[];
+    if(insert)panel.append(counter);
+    const display=()=>{counter.textContent=chosen.size+" von 2 bis 5 Zeitfenstern gewählt"};display();
     let chosenDay=previous?.chosenDay || "", token=0, lastKey="", pending;
     const exchange=MicrosoftCalendar.scheduleFields(previous?.live,refresh);
     const current=()=>({
@@ -218,6 +239,13 @@ const Availability = (() => {
             const end=t+Number(options.duration)*minute;
             const clockFn=ambiguous.has(labels[i]) || new Date(t).getTimezoneOffset()!==new Date(end).getTimezoneOffset() ? zonedClock : clock;
             const slot=button(clockFn.format(t)+" – "+clockFn.format(end),"",()=>{
+              if(insert){
+                if(chosen.has(t))chosen.delete(t);else{
+                  if(chosen.size===5)throw Error("Höchstens fünf Zeiten wählen.");
+                  chosen.set(t,end);chosenIds=options.ids.slice()
+                }
+                slot.setAttribute("aria-pressed",String(chosen.has(t)));slot.classList.toggle("primary",chosen.has(t));display();return
+              }
               if (people.length) {
                 if (!account) throw Error(I18n.translate("Für den Versand bitte ein aktives Postfach einrichten."));
                 return openMeeting(options.ids,t,end,people,account,options.live,()=>open(options.date,{...options,chosenDay:d.key}));
@@ -225,6 +253,7 @@ const Availability = (() => {
               return Forms.item("events",0,{start:new Date(t).toISOString().replace(".000Z","Z"),end:new Date(end).toISOString().replace(".000Z","Z"),
                 ...CalendarBooks.target(options.ids.length===1?books.find(b=>!b.readOnly && (b.key===options.ids[0]||b.dav===options.ids[0]||(b.key==="main" && options.ids[0]===0))):null)});
             });
+            if(insert){slot.setAttribute("aria-pressed",String(chosen.has(t)));slot.classList.toggle("primary",chosen.has(t))}
             slots.append(slot);
           });
           group.append(slots);
@@ -267,6 +296,12 @@ const Availability = (() => {
           const date=Planner.iso(day), next=plusDays(day,1);
           const a=+new Date(date+"T"+options.start),b=+new Date(date+"T"+options.end);
           const periods=own?TimeBuffers.windows(day).map(([m,n])=>[Math.max(a,+new Date(day).setMinutes(m)),Math.min(b,+new Date(day).setMinutes(n))]):[[a,b]];
+          if(limit.selectedIndex){
+            if(!cap.checkValidity()||!+cap.value)throw Error("Tageslimit von 1 bis 1440 wählen.");
+            const entries=(data.reserved||data.busy).filter(([x,y])=>x<+next&&y>+day);
+            const total=data.busy.reduce((sum,[x,y])=>sum+Math.max(0,Math.min(+next,y)-Math.max(+day,x))/minute,0);
+            if((limit.selectedIndex===1?entries.length:total)>=+cap.value)continue;
+          }
           const slots=[];
           for (const [first,last] of periods)for (let t=first;t+duration<=Math.min(last,data.hi);t+=CalendarActions.prefs().step*minute) {
             if (t>=now && t>=data.lo && !overlap(data.busy,t,t+duration)) slots.push(t);
@@ -279,10 +314,19 @@ const Availability = (() => {
       }
     }
     panel.append(sources,exchange.box,status,matches,node("small","availability-note",tr("Alle Zeiten erscheinen in deiner Ortszeit. Für ausgewählte Kalender gilt der letzte Abgleich.")));
-    modal(I18n.translate("Freie Zeiten finden"),panel);
+    if(insert){
+      panel.addEventListener("change",event=>{if(!matches.contains(event.target)){chosen.clear();display()}});
+      modal("Freie Zeiten einfügen",panel,()=>{
+        if(chosen.size<2||chosen.size>5)throw Error("Bitte zwei bis fünf Zeiten auswählen.");
+        const fmt=new Intl.DateTimeFormat(I18n.locale,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
+        const text=[...chosen].sort(([x],[y])=>x-y).map(([x,y])=>"• "+fmt.format(x)+" – "+fmt.format(y)).join("\n");
+        proposal={root:state.root,ids:chosenIds,chosen:new Map(chosen)};
+        formDone();insert(text+"\n")
+      },"Einfügen")
+    }else modal(I18n.translate("Freie Zeiten finden"),panel);
     panel.addEventListener("change",event=>{if(!matches.contains(event.target) && !exchange.box.contains(event.target)) refresh();});
     await exchange.init();
     await refresh();
   }
-  return {open,coverage};
+  return {open,coverage,recheck28,reset28:()=>{proposal=null}};
 })();

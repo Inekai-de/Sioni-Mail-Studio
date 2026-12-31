@@ -2,7 +2,7 @@
 const MailFocus = (() => {
   let lost = navigator.onLine === false, previous, timer = 0, pending = false;
   let bucket = "focused";
-  const offline = () => lost || navigator.onLine === false || state.prefs.work_offline === true;
+  const offline = () => !!state.diagnostic28 || lost || navigator.onLine === false || state.prefs.work_offline === true;
   const explanation = () => state.prefs.work_offline
     ? tr("Du arbeitest offline. Wechsle für diese Aktion wieder in den Onlinemodus.")
     : tr("Keine Verbindung. Die Synchronisierung startet wieder, sobald du online bist.");

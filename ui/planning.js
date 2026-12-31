@@ -263,7 +263,7 @@ const Planning = (() => {
       for(const c of sources.filter(c=>collection==="all"||String(c.id)===collection))await Forms.syncCollections(c.id);
       await Forms.section("tasks");
     }));
-    controls.append(button(I18n.translate("ICS importieren"),"folder",async()=>{const path=await pick("open",I18n.translate("Aufgaben importieren"),["ics"]);if(path){await Forms.importPath(path);await Forms.section("tasks");}}),
+    controls.append(button("Aufgabenboard","tasks",Comfort28.board),button("Feiertagskalender","calendar",Comfort28.holidays),button(I18n.translate("ICS importieren"),"folder",async()=>{const path=await pick("open",I18n.translate("Aufgaben importieren"),["ics"]);if(path){await Forms.importPath(path);await Forms.section("tasks");}}),
       button(I18n.translate("Liste exportieren"),"save",async()=>{
         if(!all.length)throw Error(I18n.translate("Diese Aufgabenliste ist leer."));
         const path=await pick("save",I18n.translate("Aufgabenliste speichern"),["ics"],"Aufgaben.ics");
@@ -311,6 +311,7 @@ const Planning = (() => {
           label.append(ck,el("span","",v.text));right.append(label);
         });
       }
+      if(t.repeat&&!t.dav_source&&!t.done)right.append(button("Arbeitstage und Folgetermine …","calendar",()=>Comfort28.future(t)));
       if(t.source_message)right.append(el("h3","",tr("Verknüpfte E-Mail")),button(t.title,"mail",()=>call("window",{mode:"reader",seed:{id:t.source_message}}),"source15"));
       if(t.notes)right.append(el("h3","",tr("Notizen")),el("p","body15",t.notes));
     }
