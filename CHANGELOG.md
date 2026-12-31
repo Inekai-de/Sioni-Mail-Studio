@@ -1,3 +1,9 @@
+# Sioni Mail Studio 2.7.1
+
+- Der Pfeil neben „Alle auswählen“ sitzt mittig. Das Auswahlfeld bleibt gleich groß.
+- Unter Einstellungen → Updates sucht die aktivierte Startprüfung bei jedem Programmstart. Für den automatischen Ablauf zusätzlich Download und sofortige Installation aktivieren. Solange Sioni gesperrt oder offline ist, wartet die Startprüfung. Offene Dialoge, Entwürfe und laufende Arbeiten können die Installation zurückstellen. Manuelle Einstellungen bleiben erhalten. Windows kann eine Bestätigung verlangen.
+- Neue Anfragen nach Lesebestätigungen erscheinen beim laufenden Posteingangsabruf und am Nachrichtenkopf, sofern die betreffenden Kopfzeilen vorliegen. Abruf und Vorschau senden keine Bestätigung. Nur nach ausdrücklicher Bestätigung im Lesebereich kann eine einzelne Antwort in den Postausgang gelangen. Abweichende Ziele und ältere Anfragetypen bleiben gesperrt. Die Anzeige nennt die in der Mail angegebenen Adressen, deren Echtheit sie nicht beweist.
+
 # Sioni Mail Studio 2.7
 
 - In der Seitenleiste zwischen allen Ordnern, Ordnern mit ungelesenen Nachrichten und den zehn zuletzt aktiven Eingangsordnern wechseln. Entscheidend ist das jüngste Nachrichtendatum.

@@ -1,7 +1,7 @@
 ﻿#ifndef BuildDir
   #define BuildDir "Programm"
 #endif
-#define FileVersion "2.7.0.0"
+#define FileVersion "2.7.1.0"
 #define WebViewFullName "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 #define WebViewManifest AddBackslash(SourcePath) + "assets\webview2-standalone.ini"
 #define WebViewFullURL ReadIni(WebViewManifest, "x64", "url", "")

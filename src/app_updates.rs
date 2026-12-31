@@ -44,12 +44,6 @@ impl History {
         Ok(())
     }
 }
-impl Preferences {
-    fn automatic_due(&self, now: DateTime<Utc>) -> bool {
-        let legacy_failure = self.error && self.last_error.is_none();
-        self.auto && (legacy_failure || !self.last_attempt.is_some_and(|last| last <= now && now - last < chrono::Duration::days(1)))
-    }
-}
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 struct Release{version:String,build:u64,notes:String,sha256:String,length:u64}
 impl Release{
@@ -400,7 +394,7 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
             }
             let now=Utc::now();
             if cmd=="appUpdateCheck" && args["automatic"]==true {
-                if !prefs.automatic_due(now){
+                if !prefs.auto {
                     return Ok(status(&store.root,kind,prefs));
                 }
                 #[cfg(test)] {return Ok(status(&store.root,kind,prefs));}
@@ -541,13 +535,9 @@ mod saved_settings_tests {
         Ok(())
     }
     #[test]
-    fn old_failures_retry_once_and_new_diagnostics_survive_restart() -> Result<()> {
+    fn startup_ignores_previous_attempt_and_preserves_diagnostics() -> Result<()> {
         let now = Utc::now();
         let mut prefs: Preferences = serde_json::from_value(json!({"auto":true,"test":true,"error":true, "last_attempt":now}))?;
-        assert!(prefs.automatic_due(now));
-        prefs.auto = false;
-        assert!(!prefs.automatic_due(now));
-        prefs.auto = true;
         prefs.last_error = Some("Der Update-Server meldet HTTP 503.".to_owned());
         let directory = tempfile::tempdir()?;
         let store = Store::open(directory.path())?;
@@ -557,8 +547,8 @@ mod saved_settings_tests {
         let reopened = Store::open(directory.path())?;
         let status = online_command(&reopened, "appUpdateStatus", &Value::Null, &|_|{})?;
         assert_eq!(status["errorDetail"], "Der Update-Server meldet HTTP 503.");
-        assert!(!prefs.automatic_due(now));
-        assert!(prefs.automatic_due(now + chrono::Duration::days(1)));
+        assert_eq!(status["auto"], true);
+        assert!(status["error"].as_bool().unwrap());
         let changed = online_command(&reopened, "appUpdateOptions", &json!({"test":false}), &|_|{})?;
         assert!(changed["errorDetail"].is_null());
         assert_eq!(changed["error"], false);

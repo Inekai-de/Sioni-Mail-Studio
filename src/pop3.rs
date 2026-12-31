@@ -273,6 +273,9 @@ pub(crate) fn sync_session<S: Read + Write>(
                     if !old {arrival_ids.push(mid);}
                 }
                 tx.commit()?;
+                if !old {
+                    if let Some(info)=crate::mail_receipts::arrival(&h){progress(json!({"receiptNotices":[info]}));}
+                }
                 imported += 1;
             }
         }

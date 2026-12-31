@@ -133,7 +133,10 @@ const Deletion = (() => {
       select.onfocus=()=>select.options[1].text=state.list.length+" geladene Nachrichten";
       for(const [key,name] of [["","▾"],["loaded","Geladene Nachrichten"],["all","Alle Treffer (auch eingeklappte)"],["unread","Nur ungelesene"],["read","Nur gelesene"],["marked","Nur zur Nachverfolgung"]])select.add(new Option(name,key));
       select.onchange=wrap(()=>{const v=select.value;select.value="";if(v)return all(v)});
-      root.append(modeBtn, allBtn,select,count);
+      const arrow=document.createElement("span");
+      arrow.className="selection-arrow";
+      arrow.append(select);
+      root.append(modeBtn, allBtn,arrow,count);
       if (isSpam) root.append(button(I18n.translate("Kein Spam"), "check", () => spamAction([...state.checked], false), "spam-restore"));
       root.append(button(tr("Auswahl als gelesen markieren"),"mail",()=>markSelectionRead(),"selection-read"));
       const attachments = button(tr("Anhänge speichern"),"download",

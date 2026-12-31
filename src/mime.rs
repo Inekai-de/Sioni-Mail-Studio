@@ -136,7 +136,7 @@ pub fn headers(raw: &[u8]) -> Result<Value> {
     let automated_reply=(!submitted.is_empty() && !submitted.eq_ignore_ascii_case("no"))
         || media.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("multipart/report");
     Ok(
-        json!({"protected_parts":crate::attachment_selection::protected(&ctype),"automated_reply":automated_reply,"auth_trace":crate::sender_identity::headers(&h),"import_marker":get("X-Sioni-Import-ID"),"calendar_wire":get("X-Sioni-Kalender")=="1","subject":get("Subject"),"sender":from,"sender_name":name,"recipient":get("To"),"cc":get("Cc"),"bcc":get("Bcc"),"message_id":get("Message-ID"),"date":date,"has_attachments":attached,"attachment_known":attachment_known,"reply_to":get("Reply-To"),"references":get("References"),"in_reply_to":get("In-Reply-To")}),
+        json!({"receipt_notice":crate::mail_receipts::notice(&h,&from),"protected_parts":crate::attachment_selection::protected(&ctype),"automated_reply":automated_reply,"auth_trace":crate::sender_identity::headers(&h),"import_marker":get("X-Sioni-Import-ID"),"calendar_wire":get("X-Sioni-Kalender")=="1","subject":get("Subject"),"sender":from,"sender_name":name,"recipient":get("To"),"cc":get("Cc"),"bcc":get("Bcc"),"message_id":get("Message-ID"),"date":date,"has_attachments":attached,"attachment_known":attachment_known,"reply_to":get("Reply-To"),"references":get("References"),"in_reply_to":get("In-Reply-To")}),
     )
 }
 // The same distinction drives full MIME imports, headers and IMAP BODYSTRUCTURE.

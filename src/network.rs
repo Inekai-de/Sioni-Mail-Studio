@@ -1140,6 +1140,7 @@ pub(crate) fn imap_inventory<S: Read + Write>(
                 let tx = db.unchecked_transaction()?;
                 let mut inserted = vec![];
                 let mut batch_arrivals = Vec::new();
+                let mut requests = Vec::new();
                 for f in result.iter() {
                     let (Some(uid), Some(h)) = (f.uid, f.header()) else {
                         continue;
@@ -1189,6 +1190,9 @@ pub(crate) fn imap_inventory<S: Read + Write>(
                         let mid = tx.last_insert_rowid();
                         if let Some(time)=f.internal_date(){tx.execute("INSERT OR REPLACE INTO received_times14(mid,stamp) VALUES(?,?)",params![mid,time.to_rfc3339()])?;}
                         mime::cache_complete_header(&tx, mid, header_bytes)?;
+                        if k=="inbox" && previous_uid.is_some_and(|last|uid>last) {
+                            if let Some(info)=crate::mail_receipts::arrival(&h){requests.push(info);}
+                        }
                         crate::conversations::index(&tx, mid, aid, &h, true)?;
                         let protected=k=="inbox" && crate::protection::register_header(&tx,mid,&h,junk_keyword(f.flags()))?;
                         if !protected && k == "inbox"
@@ -1205,6 +1209,7 @@ pub(crate) fn imap_inventory<S: Read + Write>(
                     crate::rules::incoming_batch(&tx, &inserted, false, &batch_arrivals)?;
                 }
                 tx.commit()?;
+                if !requests.is_empty(){progress(json!({"receiptNotices":requests}));}
                 arrival_ids.extend(batch_arrivals);
                 cur += batch.len();
                 if last.elapsed() >= Duration::from_millis(280) || cur == uids.len() {

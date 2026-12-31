@@ -469,6 +469,7 @@ function status() {
   box.append(countButton);
 }
 window.sioniProgress = (p) => {
+  if(p.receiptNotices){MailReceipts.arrivals(p.receiptNotices);return;}
   if(p.activity==="appUpdate"){AppUpdates.progress(p);return;}
   if(p.backupOperation){BackupSchedule.progress(p);return;}
   MailComfort.progress(p);
@@ -1879,7 +1880,7 @@ async function boot() {
     Reminders.start();
     MailGuard.start();
     BackupSchedule.start();
-    setTimeout(()=>AppUpdates.startup(),9000);
+    setTimeout(()=>AppUpdates.startup(),1500);
     if(state.recoveryWarning201)setTimeout(()=>{if(!AppLock.locked&&state.recoveryWarning201)notify("Wiederherstellungsschlüssel fehlt. Unter Daten → Datenschutz einrichten.")},3200);
     lastSync = 0;
     setTimeout(autoSync, 2500);

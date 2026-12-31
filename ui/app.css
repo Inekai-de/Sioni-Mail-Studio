@@ -2672,4 +2672,10 @@ p.inspection-warnings { padding-left:10px; }
 .messages.right26>.area26{grid-column:2!important;grid-row:1/4;max-height:none!important;border-left:1px solid #8885;padding:6px;align-content:start;overflow-wrap:anywhere}
 .period-choice26{position:absolute;margin:4px 6px;z-index:1}
 .period-choice26:not([hidden])+.period-toggle{padding-left:28px}
+.delete-tools .selection-arrow{display:inline-grid;position:relative;color:var(--text)}
+.delete-tools .selection-arrow:has([hidden]){display:none}
 .delete-tools .selection26{width:26px;padding:0}
+.delete-tools .selection-arrow::before{content:"";position:absolute;inset:1px;border-radius:3px;pointer-events:none;background:var(--input-surface,#202d3b)}
+.delete-tools .selection26 option{text-indent:0}
+.delete-tools .selection-arrow::after{content:"";position:absolute;inset:0;margin:auto;width:10px;height:6px;pointer-events:none;background:currentColor;clip-path:polygon(0 15%,10% 0,50% 70%,90% 0,100% 15%,50% 100%);forced-color-adjust:none}
+@media(forced-colors:active){.delete-tools .selection-arrow::after{background:ButtonText}}

@@ -1,5 +1,5 @@
 fn main() {
-    let display_version = "2.7";
+    let display_version = "2.7.1";
     println!("cargo:rustc-env=SIONI_DISPLAY_VERSION={display_version}");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=Cargo.toml");

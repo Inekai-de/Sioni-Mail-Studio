@@ -30,6 +30,32 @@ fn message_id(v: &str) -> bool {
         && v.len() <= 960
         && mime::valid_message_id(v)
 }
+// Never use a display value as an envelope address. Legacy and conflicting
+// requests are informational only, including during header-only sync.
+const REQUEST_FIELDS: [&str; 4] = ["Disposition-Notification-To", "Return-Receipt-To",
+    "X-Confirm-Reading-To", "Read-Receipt-To"];
+fn clean(value: &str) -> String {
+    value.chars().filter(|c| !c.is_control() && !matches!(*c as u32,0x202a..=0x202e|0x2066..=0x2069))
+        .take(320).collect()
+}
+pub(crate) fn notice(head: &[MailHeader<'_>], sender: &str) -> Option<Value> {
+    let mut fields = Vec::new();
+    for h in head {
+        let name=h.get_key_ref();
+        if let Some(key)=REQUEST_FIELDS.iter().find(|k|name.eq_ignore_ascii_case(k)){
+            let raw=h.get_value();
+            let addr=mailbox(raw.trim()).unwrap_or_else(||clean(&raw));
+            fields.push(format!("{} → {}",key,if addr.trim().is_empty(){"(leer)"}else{&addr}));
+            if fields.len()==8 {fields.push("Weitere Angaben in den Kopfzeilen".into());break}
+        }
+    }
+    if fields.is_empty(){return None}
+    Some(json!({"sender":clean(sender),"fields":fields}))
+}
+pub(crate) fn arrival(h:&Value)->Option<Value>{
+    let info=h.get("receipt_notice")?.as_object()?;
+    Some(json!({"sender":info["sender"],"fields":info["fields"],"subject":clean(s(h,"subject"))}))
+}
 fn request(head: &[MailHeader<'_>], m: &Value) -> Option<String> {
     if s(m, "body_state") != "full"
         || n(m, "account_id") < 1
@@ -49,6 +75,7 @@ fn request(head: &[MailHeader<'_>], m: &Value) -> Option<String> {
     {
         return None;
     }
+    if REQUEST_FIELDS[1..].iter().any(|name|head.get_first_value(name).is_some()){return None}
     let mid = one(head, "Message-ID")?;
     if !message_id(&mid) || mid != s(m, "message_id") {
         return None;
@@ -131,6 +158,9 @@ pub(crate) fn targets(m: &Value) -> BTreeSet<String> {
         .collect()
 }
 pub(crate) fn annotate(db: &Connection, m: &mut Value, head: &[MailHeader<'_>]) -> Result<()> {
+    if !matches!(s(m,"folder_kind"),"sent"|"drafts"|"outbox") {
+        if let Some(info)=notice(head,s(m,"sender")) { m["receipt_notice"]=info; }
+    }
     let Some(target) = request(head, m) else {
         return Ok(());
     };
@@ -165,6 +195,7 @@ pub(crate) fn annotate(db: &Connection, m: &mut Value, head: &[MailHeader<'_>]) 
     {
         let decided:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM mdn_decisions WHERE account=? AND original=? AND target=?)",
             params![aid,s(m,"message_id"),target],|r|r.get(0))?;
+        if decided { m["receipt_notice"]=Value::Null; }
         if !decided {
             m["receipt_request"] = json!({"from":own,"to":target,"original":s(m,"message_id")});
         }
@@ -240,6 +271,7 @@ pub(crate) fn command(store: &Store, db: &Connection, cmd: &str, args: &Value) -
             Ok(Value::Null)
         }
         "send" => {
+            ensure!(args["confirmed"]==true && args["automatic"]!=true,"Bitte bestätige den Versand persönlich.");
             let folder = store::folder(db, Some(aid), "Entwürfe", "drafts", None)?;
             let raw = mdn(own, target, mid);
             let token = uuid::Uuid::new_v4().to_string();
@@ -299,6 +331,12 @@ mod tests {
         assert!(command(&store, &db, "receiptDecision", &args).is_err());
         assert_eq!(count()?, 0);
         args["request"]["to"] = peer.into();
+        assert!(command(&store,&db,"receiptDecision",&args).is_err());
+        args["confirmed"]=true.into();
+        args["automatic"]=true.into();
+        assert!(command(&store,&db,"receiptDecision",&args).is_err());
+        args["automatic"]=false.into();
+        assert_eq!(count()?,0);
         let reply = command(&store, &db, "receiptDecision", &args)?;
         assert_eq!(count()?, 1);
         assert!(command(&store, &db, "receiptDecision", &args).is_err());
@@ -315,6 +353,24 @@ mod tests {
             Some(("<one@other.test>".into(), owner.into(), "displayed".into()))
         );
         assert!(mime::details(&store, &db, id)?["receipt_request"].is_null());
+        Ok(())
+    }
+    #[test]
+    fn incoming_headers_never_send_or_allow_legacy_targets() -> Result<()> {
+        let (_root, store, db, inbox, _) = profile()?;
+        for (i,key) in REQUEST_FIELDS.iter().enumerate() {
+            let raw=format!("From: sender@example.org\r\nTo: owner@local.test\r\nSubject: Probe\r\nMessage-ID: <{i}@example.org>\r\n{key}: other@example.org\r\n\r\nTest");
+            let h=mime::headers(raw.as_bytes())?;
+            assert_eq!(arrival(&h).unwrap()["sender"],"sender@example.org");
+            let id=mime::store_raw(&store,&db,raw.as_bytes(),inbox,Some(81),None,None)?;
+            for _ in 0..2 {
+                let m=mime::details(&store,&db,id)?;
+                assert!(m["receipt_request"].is_null());
+                assert!(m["receipt_notice"]["fields"][0].as_str().unwrap().contains("other@example.org"));
+            }
+            assert!(command(&store,&db,"receiptDecision",&json!({"id":id,"choice":"send","confirmed":true})).is_err());
+        }
+        assert_eq!(db.query_row("SELECT count(*) FROM scheduled_mail",[],|r|r.get::<_,i64>(0))?,0);
         Ok(())
     }
     #[test]

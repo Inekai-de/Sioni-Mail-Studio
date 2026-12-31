@@ -26,7 +26,7 @@ Für die erste Einrichtung die portable ZIP vollständig in einen beschreibbaren
 
 ## Updates in der App
 
-Ab 2.3.2 unter **Einstellungen → Allgemein → Updates** auf **Jetzt prüfen** klicken. Auf Wunsch täglich beim ersten Programmstart prüfen. Die Auswahl der passenden Ausgabe erfolgt automatisch. Ohne Internetzugang oder bei ungültiger Signatur bleibt die Installation erhalten.
+Ab 2.3.2 unter **Einstellungen → Allgemein → Updates** auf **Jetzt prüfen** klicken. Für einen vollautomatischen Ablauf die Prüfung bei jedem Start, den automatischen Download und die sofortige Installation aktivieren. Die Auswahl der passenden Ausgabe erfolgt automatisch. Ohne Internetzugang oder bei ungültiger Signatur bleibt die Installation erhalten.
 
 ## Hinweise zu 2.4
 
@@ -39,6 +39,12 @@ Bei der Nachrichtenvorlage mit Anlagen werden lokale Kopien in der Profildatenba
 Für einen Stammtisch den Einzeltermin öffnen, „Wiederholung“ und zusätzliche Tage wählen. Einzelne Zeiten und Orte lassen sich anpassen. Für die Abstimmung mindestens zwei Zeiten mit gemeinsamem Ort wählen. Die Umfrage ersetzt die offene Eingabe. Bei eigenen synchronisierten CalDAV-Einzelterminen ohne Teilnehmer im Onlinemodus arbeiten. Netzwerkfehler können Teilerfolge verursachen. Vor erneutem Anlegen den Serverstand prüfen. Microsoft To Do erfordert Schreibrechte, damit du vorhandene Schritte abhaken oder wieder öffnen kannst.
 
 Die Offlineprüfung merkt sich den Fortschritt im Profil. Bei geänderten Ordnern neu prüfen. Beschädigte vollständige Kopien, lokale Archive und POP3-Daten werden nicht überschrieben. Nach einem Abbruch bei sehr vielen Lücken kann eine erneute Vollprüfung nötig sein.
+
+## Neu in 2.7.1
+
+- Der Pfeil neben „Alle auswählen“ sitzt mittig. Das Auswahlfeld bleibt gleich groß.
+- Unter Einstellungen → Updates sucht die aktivierte Startprüfung bei jedem Programmstart. Für den automatischen Ablauf zusätzlich Download und sofortige Installation aktivieren. Solange Sioni gesperrt oder offline ist, wartet die Startprüfung. Offene Dialoge, Entwürfe und laufende Arbeiten können die Installation zurückstellen. Manuelle Einstellungen bleiben erhalten. Windows kann eine Bestätigung verlangen.
+- Neue Anfragen nach Lesebestätigungen erscheinen beim laufenden Posteingangsabruf und am Nachrichtenkopf, sofern die betreffenden Kopfzeilen vorliegen. Abruf und Vorschau senden keine Bestätigung. Nur nach ausdrücklicher Bestätigung im Lesebereich kann eine einzelne Antwort in den Postausgang gelangen. Abweichende Ziele und ältere Anfragetypen bleiben gesperrt. Die Anzeige nennt die in der Mail angegebenen Adressen, deren Echtheit sie nicht beweist.
 
 ## Neu in 2.7
 

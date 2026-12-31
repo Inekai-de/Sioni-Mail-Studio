@@ -197,6 +197,21 @@ const MailReceipts = (() => {
     window.addEventListener("focus",update);
     update();
   }
+  const notices=[];
+  let timer;
+  function arrivals(items){
+    if(AppLock.locked)return;
+    for(const item of items)notices.push({...item,root:state.root});
+    if(timer)return;
+    function next(){
+      timer=null;
+      if(AppLock.locked){notices.length=0;return}
+      const item=notices.shift();
+      if(item?.root===state.root)notify("Lesebestätigung angefordert · "+item.sender+" · "+item.subject+" · "+item.fields.join(" · ")+" · Nichts gesendet");
+      if(notices.length)timer=setTimeout(next,5600);
+    }
+    timer=setTimeout(next,500);
+  }
   function reader(meta,m,valid){
     Studio16.reply(meta,m);
     const status=m.receipt_status;
@@ -216,18 +231,32 @@ const MailReceipts = (() => {
       meta.append(line);
     }
     const request=m.receipt_request;
-    if(!request || m.links_blocked || m.screening?.warn || (m.pgp_kind==="encrypt"&&!m.pgp_opened) || (m.smime_kind&&!m.smime_opened))return;
+    if(!request || m.links_blocked || m.screening?.warn || (m.pgp_kind==="encrypt"&&!m.pgp_opened) || (m.smime_kind&&!m.smime_opened)){
+      if(m.receipt_notice){
+        const info=document.createElement("div");
+        info.className="attachments";
+        info.style.overflowWrap="anywhere";
+        info.textContent="Lesebestätigung angefordert · Absender "+m.receipt_notice.sender+" · "+m.receipt_notice.fields.join(" · ")+" · Keine Bestätigung gesendet. Versand gesperrt.";
+        meta.append(info);
+      }
+      return;
+    }
     const prompt=document.createElement("div");
     prompt.className="attachments";
     const note=document.createElement("small");
-    note.textContent=tr("Lesebestätigung von {from} an {to} senden?",request);
-    const send=button(tr("Lesebestätigung senden"),"check",()=>act("send"));
+    note.textContent=request.to+" bittet um eine Lesebestätigung von "+request.from+". Noch nichts gesendet.";
+    const send=button(tr("Lesebestätigung senden"),"check",event=>event.isTrusted && act("send"));
     const no=button(tr("Nicht senden"),"close",()=>act("decline"));
     async function act(choice){
       if(send.disabled||!valid()||AppLock.locked||!prompt.isConnected)return;
       send.disabled=no.disabled=true;
       try{
-        await call("receiptDecision",{id:m.id,choice,request});
+        if(choice==="send"){
+          if(!await Planning133.confirmText("Lesebestätigung senden?",request.from+" → "+request.to+"\n"+m.subject,"Jetzt senden"))return;
+          if(!valid()||AppLock.locked||!prompt.isConnected)return;
+        }
+        await call("receiptDecision",{id:m.id,choice,request,confirmed:choice==="send"});
+        delete m.receipt_notice;
         delete m.receipt_request;
         prompt.remove();
         if(choice==="send"){
@@ -239,5 +268,5 @@ const MailReceipts = (() => {
     prompt.append(note,send,no);
     meta.append(prompt);
   }
-  return {install,reader,hints,review,risks,ready};
+  return {arrivals,install,reader,hints,review,risks,ready};
 })();

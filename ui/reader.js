@@ -705,7 +705,7 @@ const Reader = (() => {
     meta.append(ReaderTools.noteButton(m));
     if(m.extra?.classification && typeof MailPolicy!=="undefined")meta.append(MailPolicy.tag(m.extra.classification));
     if(typeof MailReactions!=="undefined")MailReactions.attach(meta,m,valid);
-    if(m.receipt_request||m.receipt_status)MailReceipts.reader(meta,m,valid);
+    if(m.receipt_request||m.receipt_status||m.receipt_notice)MailReceipts.reader(meta,m,valid);
     root.append(meta);
     if(m.calendar_invite){const invite=button(I18n.translate("Kalender verbinden"),"share_calendar",async()=>{
       await CalendarShare.act(m.calendar_invite,"accept");if(invite.isConnected)invite.remove();
