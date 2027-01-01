@@ -26,7 +26,7 @@ struct Preferences {
     invalid_package:Option<String>,
 }
 impl Default for Preferences {
-    fn default()->Self{Self{download25:false,install25:false,auto:false,popup:true,test:false,last_attempt:None,last_ok:None,skipped:None,release:None,error:false,last_error:None,invalid_package:None}}
+    fn default()->Self{Self{download25:false,install25:false,auto:true,popup:true,test:false,last_attempt:None,last_ok:None,skipped:None,release:None,error:false,last_error:None,invalid_package:None}}
 }
 const CACHE_ERROR: &str = "Das gespeicherte Update ist beschädigt. Lade es erneut herunter.";
 
@@ -45,7 +45,7 @@ impl History {
     }
 }
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
-struct Release{version:String,build:u64,notes:String,sha256:String,length:u64}
+struct Release{#[serde(default)] channel:String,version:String,build:u64,notes:String,sha256:String,length:u64}
 impl Release{
     fn key(&self)->String{format!("{}+{}:{}",self.version,self.build,self.sha256)}
 }
@@ -259,7 +259,7 @@ fn copy_package(mut reader:impl Read,mut writer:impl Write,release:&Release,prog
 fn interrupted25()->Result<()>{
  let tmp=tempfile::tempdir()?;let root=tmp.path();
  let data=b"abcdef";
- let release=Release{version:"2.6".into(),build:1,notes:String::new(),length:6,sha256:format!("{:x}",Sha256::digest(data))};
+ let release=Release{channel:"stable".into(),version:"2.6".into(),build:1,notes:String::new(),length:6,sha256:format!("{:x}",Sha256::digest(data))};
  let mut history=History::default();history.editions.insert("installer".into(),Preferences::default());
  let part=partial25(root,&release);
  assert!(save_download(root,"installer",&mut history,&release,&data[..3],&|_|{}).is_err());
@@ -390,7 +390,7 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
         }
         "appUpdateCheck"|"appUpdateDownload"|"appUpdateInstall"=>{
             if cmd!="appUpdateCheck" && args["automatic"]==true{
-                ensure!((if cmd=="appUpdateInstall"{prefs.install25}else{prefs.download25}) && prefs.skipped.as_deref()!=args["key"].as_str() && !prefs.test && !store.access.status().locked,"Automatischer Vorgang nicht freigegeben.");
+                ensure!((if cmd=="appUpdateInstall"{prefs.install25}else{prefs.download25}) && prefs.skipped.as_deref()!=args["key"].as_str() && !store.access.status().locked,"Automatischer Vorgang nicht freigegeben.");
             }
             let now=Utc::now();
             if cmd=="appUpdateCheck" && args["automatic"]==true {
@@ -417,6 +417,9 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
             if cmd!="appUpdateCheck"{
                 let remote=remote?;
                 let offer=history.editions[kind].release.clone().context("Es steht kein Update bereit.")?;
+                if args["automatic"]==true {
+                    ensure!(offer.channel=="stable","Testversionen benötigen eine manuelle Freigabe.");
+                }
                 ensure!(args["key"]==offer.key(),"Das angebotene Update hat sich geändert.");
                 if cmd=="appUpdateDownload" {
                     download25(&store.root,kind,&mut history,&offer,&remote,progress)?;
@@ -435,14 +438,17 @@ fn online_command(store:&Store,cmd:&str,args:&Value,progress:&dyn Fn(Value))->Re
 #[cfg(test)] mod tests{
     use super::*;
     #[test]
-    fn manual_by_default_and_no_automatic_install() -> Result<()> {
+    fn check_at_start_but_no_automatic_download_or_install_by_default() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let store = Store::open(directory.path())?;
         let progress = |_| panic!("Unexpected update activity");
         let status = command(&store, "appUpdateStatus", &Value::Null, &progress)?;
         assert_eq!(version(status["installed"].as_str().unwrap()),version(VERSION));
         assert_eq!(status["enabled"],true);
-        assert_eq!(status["auto"],false);
+        assert_eq!(status["auto"],true);
+        assert_eq!(status["popup"],true);
+        assert_eq!(status["download25"],false);
+        assert_eq!(status["install25"],false);
         assert_eq!(status["test"],false);
         for cmd in ["appUpdateDownload","appUpdateInstall"] {
             assert!(command(&store,cmd,&json!({"automatic":true,"confirmed":true}),&progress).is_err());
@@ -500,7 +506,7 @@ mod saved_settings_tests {
         let original = b"MZ example update";
         let altered = b"MZ changed update";
         assert_eq!(original.len(), altered.len());
-        let release = Release {
+        let release = Release {channel:"test".into(),
             version: "9.0b1".into(), build: 1, notes: String::new(),
             length: original.len() as u64, sha256: trust::sha256(original),
         };
@@ -563,7 +569,7 @@ mod saved_settings_tests {
         assert_eq!(read("appUpdateStatus",Value::Null)?["last"],Value::Null);
         read("appUpdateOptions",json!({"auto":false,"popup":false}))?;
         let mut data=profile::read_json(&store.root.join("updates/client.json"))?;
-        let item=Release{version:"9.1".into(),build:1,sha256:"0".repeat(64),length:12,notes:String::new()};
+        let item=Release{channel:"stable".into(),version:"9.1".into(),build:1,sha256:"0".repeat(64),length:12,notes:String::new()};
         data[kind]["release"]=json!(item);
         profile::write_json(&store.root.join("updates/client.json"),&data)?;
         assert!(read("appUpdateSkip",json!({"key":"stale"})).is_err());
@@ -574,4 +580,25 @@ mod saved_settings_tests {
         assert_eq!(read("appUpdateSkip",json!({"restore":true}))?["skipped"],false);
         Ok(())
     }
+}
+
+#[test]
+#[ignore = "Requires the signed 2.9 catalog and both GitHub download files in SIONI_FIXTURE_29"]
+fn signed_29_packages_291() -> Result<()> {
+    let dir = std::path::PathBuf::from(std::env::var_os("SIONI_FIXTURE_29").context("SIONI_FIXTURE_29")?);
+    let bytes = fs::read(dir.join("catalog.json"))?;
+    let verified = verify_bundle(&bytes, &Value::Null)?;
+    for kind in ["installer", "portable"] {
+        let os = [10,0,22621,0];
+        let last = (version("2.8").unwrap(),1);
+        let release = candidate_from(&verified,kind,false,os,last)?.context("missing update")?;
+        assert_eq!(release.channel,"stable");
+        assert_eq!(release.version,"2.9");
+        assert_eq!(candidate_from(&verified,kind,true,os,last)?.unwrap().key(),release.key());
+        assert!(candidate(&verified,kind,true,os)?.is_none());
+        let url = package_url(kind,&release.version)?;
+        let mut package = fs::File::open(dir.join(url.rsplit('/').next().unwrap()))?;
+        copy_package(&mut package,std::io::sink(),&release,&|_|{})?;
+    }
+    Ok(())
 }

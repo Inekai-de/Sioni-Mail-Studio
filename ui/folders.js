@@ -461,11 +461,13 @@ const FolderNav = (() => {
     const mailboxes = document.createElement("div");
     mailboxes.className = "mailbox-sections";
     const mode27=document.createElement("select");
-    mode27.ariaLabel="Ordneransicht";mode27.style.cssText="width:100%;margin:4px 0";
+    mode27.ariaLabel="Ordneransicht";mode27.style.cssText="width:100%;margin:4px 0;border-color:transparent";
     for(const [key,text] of [["all","Alle Ordner"],["unread","Mit ungelesenen Mails"],["recent","Zuletzt aktiv"]])mode27.add(new Option(text,key));
-    mode27.value=sessionStorage.folderMode27||"all";
+    const showMode=state.prefs.options134?.folderPicker291===true;
+    mode27.value=showMode?(sessionStorage.folderMode27||"all"):"all";
     mode27.onchange=()=>{sessionStorage.folderMode27=mode27.value;folders()};
-    sc.append(mode27,mailboxes);
+    if(showMode)sc.append(mode27);
+    sc.append(mailboxes);
     if(mode27.value!=="all"){
       const draw27=items=>{
         const owners=new Map(state.accounts.map(x=>[x.id,x.email]));

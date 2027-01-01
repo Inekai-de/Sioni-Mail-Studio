@@ -1,0 +1,8 @@
+mod language {pub enum Language {De,En,Es,Fr,It,Pt}}
+#[path="../src/app_updates/handoff.rs"] mod handoff;
+fn main()->anyhow::Result<()>{
+ let path=std::env::args_os().nth(1).unwrap();
+ handoff::launch(std::path::Path::new(&path),std::path::Path::new("C:\\Apps\\Test"),language::Language::De)?;
+ println!("INSTALLER_ACK");
+ Ok(())
+}

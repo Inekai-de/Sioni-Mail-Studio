@@ -2342,6 +2342,7 @@ const Forms = (() => {
       ...(!state.prefs.demo_mode ? [["Profile"]] : []),["Updates","Updates","updates","Version"]]);
     add("Darstellung","layout",[
       ["Erscheinungsbild",null,null,"Design Theme Farbschema Vorschautext Lesebereich"],
+      ["Ordneransicht",null,null,"Alle Ordner Seitenleiste Ordnerfilter Zuletzt aktiv"],
       ["Nachrichtenzähler",null,null,"Alle Ungelesen Markiert Spam Autokorrektur Anzahl"],
       ["Favoriten in der Nachrichtenliste",null,null,"Farbe Betreff Streifen"],["Kategorien"]]);
     add("Konten und Synchronisierung","mail",[
@@ -2609,6 +2610,20 @@ const Forms = (() => {
       const language = group(view, I18n.translate("Sprache"));
       const counters=group(view,tr("Nachrichtenzähler"));
       counterSettings(counters);
+      const folderView=group(view,tr("Ordneransicht"),tr("Ohne die Auswahl zeigt die Seitenleiste alle Ordner."),"folder");
+      const row=document.createElement("label"),box=document.createElement("input");
+      row.className="check";box.type="checkbox";box.id="folderPicker291";
+      box.checked=state.prefs.options134?.folderPicker291===true;
+      row.append(box,tr("Auswahl „Alle Ordner“ in der Seitenleiste anzeigen"));
+      folderView.append(row);
+      box.onchange=wrap(async()=>{
+        box.disabled=true;
+        try{
+          await setPref("options134",{spam:true,...state.prefs.options134,folderPicker291:box.checked});
+          if(!box.checked)sessionStorage.removeItem("folderMode27");
+          folders();
+        }finally{box.checked=state.prefs.options134?.folderPicker291===true;box.disabled=false}
+      });
       I18n.chooser(language, async code => {
         const settings = [...view.querySelectorAll("input[id],select[id],textarea[id]")]
           .filter(el => el.id !== "ui-language" && !["password","file"].includes(el.type))

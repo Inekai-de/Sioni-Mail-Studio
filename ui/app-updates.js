@@ -1,6 +1,53 @@
 "use strict";
 const AppUpdates = {
   busy:false,
+  stable(data){
+    return data.release?.channel==="stable" || (!data.release?.channel&&!data.test);
+  },
+  blocked(){
+    return state.busy||document.querySelector("dialog[open]:not(#update291),.compose-editor:focus");
+  },
+  closeNotice(){
+    const d=document.getElementById("update291");
+    if(d){d.close();d.remove()}
+  },
+  showNotice(data,root,working=false){
+    if(!data.popup||root!==state.root||!data.release||data.skipped||data.error||data.installing)return;
+    clearTimeout(this.noticeTimer);
+    if(!this.ready(root)||document.querySelector("dialog[open]:not(#update291)")){
+      if(!working)this.noticeTimer=setTimeout(()=>this.showNotice(data,root),1500);
+      return;
+    }
+    this.closeNotice();
+    const d=document.createElement("dialog"),header=document.createElement("header"),title=document.createElement("h2");
+    const body=document.createElement("div"),info=document.createElement("p"),footer=document.createElement("footer");
+    d.id="update291";d.setAttribute("aria-labelledby","update291title");
+    title.id="update291title";title.textContent=tr("Update verfügbar")+" · "+data.release.version;
+    header.append(title);body.style.cssText="padding:12px 17px;overflow-wrap:anywhere";
+    body.textContent=data.release.notes||"";
+    info.setAttribute("role","status");info.textContent=working?(data.downloaded?"Installation wird vorbereitet …":"Update wird heruntergeladen …"):
+      data.deferred||(data.downloaded?"Update bereit":Math.ceil(data.release.length/1048576)+" MiB");
+    body.append(info);
+    const later=button(tr(working?"Ausblenden":"Später"),"",()=>this.closeNotice());
+    footer.append(later);
+    if(!working){
+      const action=button(tr(data.downloaded?"Jetzt installieren":"Update herunterladen"),"download",async()=>{
+        if(this.busy||!this.ready(root))return;
+        this.closeNotice();
+        const cmd=data.downloaded?"appUpdateInstall":"appUpdateDownload";
+        if(data.downloaded)Comfort28.pending29(data.release.version);
+        try{
+          const next=await this.process(cmd,{key:data.key,confirmed:true});
+          if(data.downloaded)await DesktopOptions.requestClose({close_mode:"quit",explicit:true});
+          else if(next.wait291)this.waitNotice(next,root);else if(!next.installing)this.showNotice(next,root)
+        }catch(e){this.showNotice({...data,deferred:e.message},root)}
+      },"primary");
+      footer.append(action);
+    }
+    d.append(header,body,footer);document.body.append(d);
+    d.onclose=()=>d.remove();
+    if(working)d.show();else d.showModal();
+  },
   ready(root){
     return root===state.root && !AppLock.locked && !state.prefs.demo_mode && navigator.onLine!==false && !MailFocus.offline();
   },
@@ -8,17 +55,27 @@ const AppUpdates = {
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{if(root===state.root&&!state.prefs.demo_mode)fn()},delay);
   },
+  waitNotice(data,root){
+    this.showNotice(data,root,true);
+    const hint=document.querySelector("#update291 [role=status]");
+    if(hint)hint.textContent=data.deferred;
+  },
   async resume(root,key,automatic){
     if(root!==state.root||state.prefs.demo_mode)return;
     const later=()=>this.retry(root,()=>this.resume(root,key,automatic));
-    if(this.busy||!this.ready(root)||state.busy||document.querySelector("dialog[open],.compose-editor:focus"))return later();
-    try{await this.process("appUpdateStatus",{},{key,automatic})}
+    if(this.busy||!this.ready(root)||this.blocked())return later();
+    try{
+      const data=await this.process("appUpdateStatus",{},{key,automatic});
+      if(!data.installing&&!data.deferred)this.closeNotice()
+    }
     catch(e){notify("Update konnte nicht fortgesetzt werden · "+e.message)}
   },
   progress(p){
     const percent=Math.max(0,Math.min(100,p.current>=p.total?100:Math.min(99,Math.round(100*p.current/p.total))));
     const mb=n=>(n/1e6).toLocaleString(I18n.locale,{maximumFractionDigits:1});
     const text=p.checking?"Paket prüfen …":percent+" % · "+mb(p.current)+" von "+mb(p.total)+" MB";
+    const hint=document.querySelector("#update291 [role=status]");
+    if(hint)hint.textContent=text;
     const bar=document.getElementById("update25"),status=document.getElementById("update25status");
     if(bar){bar.hidden=false;bar.value=percent;document.getElementById("pause25").hidden=!!p.checking;document.getElementById("pause25").disabled=false}
     if(status)status.textContent=text;
@@ -34,25 +91,28 @@ const AppUpdates = {
       let next;try{next=await call(cmd,args)}catch(e){if(cmd==="appUpdateInstall")Comfort28.pending29("");throw e}
       if(cmd==="appUpdateCheck")Comfort28.trace(next.error?"Prüfung fehlgeschlagen":next.skipped?"Version übersprungen":next.release?"Update verfügbar":"Aktuell",next.release?.version);
       const startup=pending?.automatic ?? (cmd==="appUpdateCheck"&&args?.automatic===true);
-      if(root!==state.root||next.error||next.skipped||!next.release||next.test||
+      if(root!==state.root||next.error||next.skipped||!next.release||!this.stable(next)||
          (startup&&!next.auto)||(pending&&next.key!==pending.key))return next;
+      if(startup&&!pending&&next.popup&&(next.download25||next.downloaded&&next.install25))this.showNotice(next,root,true);
       if(cmd==="appUpdateCheck"&&next.download25&&!next.downloaded&&valid()){
         Comfort28.trace("Automatischer Download gestartet");
         next=await call("appUpdateDownload",{automatic:true,key:next.key});
         Comfort28.trace(next.downloaded?"Paket geprüft":"Download nicht abgeschlossen");
       }
-      if(next.downloaded&&next.install25&&!next.error&&!next.test&&!next.skipped&&
+      if(next.downloaded&&next.install25&&!next.error&&this.stable(next)&&!next.skipped&&
          (pending||cmd==="appUpdateCheck"||cmd==="appUpdateDownload")&&root===state.root){
         const defer=()=>this.retry(root,()=>this.resume(root,next.key,startup));
-        if(!valid()||state.busy||document.querySelector("dialog[open],.compose-editor:focus")){
-          next.deferred="Sioni wartet, bis die laufende Arbeit beendet ist.";
+        if(!valid()||this.blocked()){
+          next.wait291=true;next.deferred="Sioni wartet, bis die laufende Arbeit beendet ist.";
           Comfort28.trace("Installation wartet auf Dialog oder laufende Arbeit");defer();
         }else{
           try{
+            this.closeNotice();
             Comfort28.pending29(next.release.version);await call("appUpdateInstall",{automatic:true,key:next.key});
           }catch(e){
             Comfort28.pending29("");next.deferred=e.message;Comfort28.trace(/Entwürfe/.test(e.message)?"Wartet auf offene Entwürfe":/Versand/.test(e.message)?"Wartet auf Versand":"Installation zurückgestellt");
-            if(/Schließe offene Entwürfe|Ein Versand läuft|UPDATE_BUSY/.test(e.message))defer();
+            if(/Schließe offene Entwürfe|Ein Versand läuft|UPDATE_BUSY/.test(e.message)){next.wait291=true;defer()}
+            else if(startup)this.showNotice(next,root);
             if(!pending)notify("Installation zurückgestellt · "+e.message);
             return next;
           }
@@ -80,10 +140,11 @@ const AppUpdates = {
       if(!current.auto||profile!==state.root){if(profile===state.root)Comfort28.trace("Startprüfung ausgeschaltet");return}
       if(this.busy||!this.ready(profile)){this.checked=false;return retry()}
       const next=await this.process("appUpdateCheck",{automatic:true});
-      if(profile===state.root && !AppLock.locked && next.popup && next.release && !next.skipped && !next.error && !next.installing)
-        notify((next.downloaded?"Update bereit":tr("Update verfügbar"))+" · "+next.release.version+" · "+tr("Einstellungen")+" → "+tr("Updates"));
+      if(!next.installing&&!next.deferred)this.showNotice(next,profile);
+      else if(next.wait291&&next.popup)this.waitNotice(next,profile);
     } catch(e) {
       if(profile!==state.root)return;
+      this.closeNotice();
       Comfort28.trace("Startprüfung fehlgeschlagen");
       if(attempt<2 && !/pausiert|abgebrochen/i.test(e.message)){
         this.checked=false;
@@ -120,7 +181,7 @@ const AppUpdates = {
       status.textContent=data.error ? data.errorDetail || t("Die Prüfung ist fehlgeschlagen.") : last;
       actions.append(button(t("Jetzt prüfen"),"refresh",()=>run("appUpdateCheck")));
       option("Bei jedem Programmstart nach Updates suchen","auto",data.auto);
-      if(data.auto)option("Auf neue Versionen hinweisen","popup",data.popup);
+      if(data.auto)option("Bei einer neuen Version ein Popup anzeigen","popup",data.popup);
       option("Verfügbare Updates automatisch herunterladen","download25",data.download25);
       option("Nach der Prüfung sofort installieren und Sioni beenden","install25",data.install25);
       const note=document.createElement("small");
